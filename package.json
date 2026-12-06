@@ -5,7 +5,10 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
+    "build:css": "tailwindcss -i ./client/input.css -o ./client/tailwind.css --minify",
+    "predev": "npm run build:css",
     "dev": "node --env-file=.env --watch ./server/index.js",
+    "prestart": "npm run build:css",
     "start": "node --env-file=.env ./server/index.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
@@ -15,5 +18,9 @@
   "dependencies": {
     "express": "^5.3.0",
     "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
   }
 }

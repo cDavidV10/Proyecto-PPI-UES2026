@@ -1,11 +1,154 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Document</title>
+    <meta name="theme-color" content="#f7f8fa" />
+    <title>Iniciar sesión · Mensajería UES</title>
+    <link rel="stylesheet" href="/tailwind.css" />
+    <script src="/login.js" defer></script>
   </head>
-  <body>
-    <h1>Hola, este sera el proyecto final de ppi 2026</h1>
+  <body class="min-h-screen bg-[#f7f8fa] font-sans text-[#252932] antialiased">
+    <div class="flex min-h-screen flex-col">
+      <header class="border-b border-[#e1e5eb] bg-white">
+        <div class="mx-auto flex h-[76px] w-full max-w-7xl items-center px-5 sm:px-8">
+          <div class="flex items-center gap-3">
+            <div class="grid size-11 place-items-center rounded-xl bg-[#343b48] text-white shadow-sm">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-6">
+                <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" stroke="currentColor" stroke-width="1.8" />
+                <path d="m5 7 7 5.5L19 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </div>
+            <div>
+              <p class="text-[17px] font-bold leading-5 tracking-[-0.02em] text-[#252932]">Mensajería UES</p>
+              <p class="mt-0.5 text-xs text-[#697386]">Sistema de Mensajería Interna</p>
+            </div>
+          </div>
+          <span class="ml-auto hidden rounded-full border border-[#e1e5eb] px-3 py-1.5 text-xs font-medium text-[#697386] sm:inline-flex sm:items-center sm:gap-2">
+            <span class="size-1.5 rounded-full bg-[#870000]"></span>
+            Universidad de El Salvador
+          </span>
+        </div>
+      </header>
+
+      <main class="flex flex-1 items-center justify-center px-5 py-10 sm:px-8 sm:py-14">
+        <div class="grid w-full max-w-5xl items-center gap-10 lg:grid-cols-[1fr_440px] lg:gap-16">
+          <section class="mx-auto max-w-lg lg:mx-0">
+            <p class="mb-4 inline-flex items-center gap-2 rounded-full bg-[#fff0f0] px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#870000]">
+              <span class="size-1.5 rounded-full bg-[#870000]"></span>
+              Comunidad universitaria
+            </p>
+            <h1 class="max-w-md text-4xl font-bold leading-[1.12] tracking-[-0.04em] text-[#252932] sm:text-5xl">
+              Tu comunicación institucional, en un solo lugar.
+            </h1>
+            <p class="mt-5 max-w-md text-base leading-7 text-[#697386]">
+              Accede a tus mensajes, notificaciones y contactos de la Universidad de El Salvador.
+            </p>
+
+            <div class="mt-9 grid gap-3 sm:grid-cols-2">
+              <div class="flex items-center gap-3 rounded-xl border border-[#e1e5eb] bg-white px-4 py-3.5">
+                <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-[#f1f3f6] text-[#4b5563]">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5">
+                    <path d="M4 6.75A1.75 1.75 0 0 1 5.75 5h12.5A1.75 1.75 0 0 1 20 6.75v10.5A1.75 1.75 0 0 1 18.25 19H5.75A1.75 1.75 0 0 1 4 17.25V6.75Z" stroke="currentColor" stroke-width="1.7" />
+                    <path d="m5 7 7 5.25L19 7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+                <span class="text-sm font-semibold text-[#343b48]">Bandeja institucional</span>
+              </div>
+              <div class="flex items-center gap-3 rounded-xl border border-[#e1e5eb] bg-white px-4 py-3.5">
+                <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-[#f1f3f6] text-[#4b5563]">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5">
+                    <path d="M12 21s7-3.5 7-9V6l-7-3-7 3v6c0 5.5 7 9 7 9Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+                    <path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+                <span class="text-sm font-semibold text-[#343b48]">Acceso para la UES</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="w-full rounded-2xl border border-[#dfe3e9] bg-white p-6 shadow-[0_12px_40px_rgba(37,41,50,0.06)] sm:p-9">
+            <div class="mb-7">
+              <div class="mb-5 grid size-12 place-items-center rounded-xl bg-[#fff0f0] text-[#870000]">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-6">
+                  <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" stroke="currentColor" stroke-width="1.8" />
+                  <path d="M4.5 20a7.5 7.5 0 0 1 15 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+              </div>
+              <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#870000]">Acceso institucional</p>
+              <h2 class="mt-2 text-2xl font-bold tracking-[-0.03em] text-[#252932]">Iniciar sesión</h2>
+              <p class="mt-2 text-sm leading-6 text-[#697386]">Ingresa con tu cuenta de la comunidad universitaria.</p>
+            </div>
+
+            <form id="login-form" class="space-y-5" novalidate>
+              <div>
+                <label for="email" class="mb-2 block text-sm font-semibold text-[#343b48]">Correo institucional</label>
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  autocomplete="username"
+                  placeholder="nombre@ues.edu.sv"
+                  required
+                  class="h-12 w-full rounded-lg border border-[#d6dbe3] bg-white px-3.5 text-sm text-[#252932] outline-none transition placeholder:text-[#9aa2af] hover:border-[#aeb6c2] focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10"
+                />
+              </div>
+
+              <div>
+                <div class="mb-2 flex items-center justify-between">
+                  <label for="password" class="block text-sm font-semibold text-[#343b48]">Contraseña</label>
+                </div>
+                <div class="relative">
+                  <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    autocomplete="current-password"
+                    placeholder="Ingresa tu contraseña"
+                    required
+                    class="h-12 w-full rounded-lg border border-[#d6dbe3] bg-white px-3.5 pr-16 text-sm text-[#252932] outline-none transition placeholder:text-[#9aa2af] hover:border-[#aeb6c2] focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10"
+                  />
+                  <button
+                    id="toggle-password"
+                    type="button"
+                    aria-label="Mostrar contraseña"
+                    aria-pressed="false"
+                    class="absolute inset-y-0 right-0 rounded-r-lg px-3.5 text-xs font-semibold text-[#697386] transition hover:text-[#870000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#870000]"
+                  >
+                    Mostrar
+                  </button>
+                </div>
+              </div>
+
+              <p id="login-message" role="status" aria-live="polite" class="hidden rounded-lg border border-[#f3caca] bg-[#fff5f5] px-3.5 py-3 text-sm text-[#870000]"></p>
+
+              <button
+                type="submit"
+                class="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#870000] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#700000] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#870000]/20 active:translate-y-px"
+              >
+                Iniciar sesión
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4">
+                  <path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+            </form>
+
+            <div class="my-6 flex items-center gap-3">
+              <span class="h-px flex-1 bg-[#e8ebef]"></span>
+              <span class="text-[11px] font-medium uppercase tracking-[0.12em] text-[#9aa2af]">Mensajería interna</span>
+              <span class="h-px flex-1 bg-[#e8ebef]"></span>
+            </div>
+
+            <p class="text-center text-xs leading-5 text-[#7b8492]">
+              Acceso exclusivo para estudiantes, docentes y personal de la UES.
+            </p>
+          </section>
+        </div>
+      </main>
+
+      <footer class="px-5 pb-6 text-center text-xs text-[#8a929e] sm:px-8">
+        Universidad de El Salvador · Sistema de Mensajería Interna
+      </footer>
+    </div>
   </body>
 </html>
