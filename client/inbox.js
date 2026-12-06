@@ -4,6 +4,7 @@ let totalPages = 0;
 let toastTimer;
 let searchTimer;
 let listRequestId = 0;
+const recipientSearchTimers = { to: undefined, cc: undefined };
 
 const logoutButton = document.querySelector("#logout-button");
 const globalSearch = document.querySelector("#global-search");
@@ -21,12 +22,201 @@ const nextPageButton = document.querySelector("#next-page");
 const emptyState = document.querySelector("#empty-state");
 const toast = document.querySelector("#toast");
 const messageDialog = document.querySelector("#message-dialog");
+const composeDialog = document.querySelector("#compose-dialog");
+const composeForm = document.querySelector("#compose-form");
+const composeError = document.querySelector("#compose-error");
+const sendMessageButton = document.querySelector("#send-message-button");
+const toRecipientInput = document.querySelector("#to-recipient-input");
+const ccRecipientInput = document.querySelector("#cc-recipient-input");
+const toRecipientSuggestions = document.querySelector("#to-recipient-suggestions");
+const ccRecipientSuggestions = document.querySelector("#cc-recipient-suggestions");
+const selectedRecipients = { to: [], cc: [] };
+const recipientRequestIds = { to: 0, cc: 0 };
+let sendingMessage = false;
 
 function showToast(message) {
   toast.textContent = message;
   toast.classList.remove("hidden");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.add("hidden"), 2800);
+}
+
+function setComposeError(message) {
+  composeError.textContent = message;
+  composeError.classList.toggle("hidden", !message);
+}
+
+function suggestionsFor(role) {
+  return role === "to" ? toRecipientSuggestions : ccRecipientSuggestions;
+}
+
+function inputFor(role) {
+  return role === "to" ? toRecipientInput : ccRecipientInput;
+}
+
+function recipientsOtherThan(role) {
+  return selectedRecipients[role === "to" ? "cc" : "to"];
+}
+
+function renderRecipientChips(role) {
+  const container = document.querySelector(`#${role}-recipient-chips`);
+  const input = inputFor(role);
+  container.querySelectorAll("[data-recipient-chip]").forEach((chip) => chip.remove());
+
+  for (const recipient of selectedRecipients[role]) {
+    const chip = document.createElement("span");
+    chip.dataset.recipientChip = "true";
+    chip.className = "inline-flex max-w-full items-center gap-1.5 rounded-lg bg-[#f1f2f4] py-1 pl-2.5 pr-1.5 text-xs text-[#343b48]";
+    const label = document.createElement("span");
+    label.className = "max-w-64 truncate";
+    label.textContent = `${recipient.nombre_completo} <${recipient.correo_institucional}>`;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.dataset.removeRecipient = recipient.correo_institucional;
+    remove.dataset.recipientRole = role;
+    remove.setAttribute("aria-label", `Quitar a ${recipient.nombre_completo}`);
+    remove.className = "grid size-5 shrink-0 place-items-center rounded-md text-sm text-[#697386] hover:bg-white hover:text-[#870000]";
+    remove.textContent = "×";
+    chip.append(label, remove);
+    container.insertBefore(chip, input);
+  }
+}
+
+function addRecipient(role, recipient) {
+  clearTimeout(recipientSearchTimers[role]);
+  recipientRequestIds[role] += 1;
+  const email = recipient.correo_institucional.toLowerCase();
+  const alreadyInTo = selectedRecipients.to.some((selected) => selected.correo_institucional.toLowerCase() === email);
+  const alreadyInCc = selectedRecipients.cc.some((selected) => selected.correo_institucional.toLowerCase() === email);
+
+  if (role === "cc" && alreadyInTo) {
+    setComposeError("Este destinatario ya está en Para; recibirá una sola copia como destinatario principal.");
+    return;
+  }
+  if ((role === "to" && alreadyInTo) || (role === "cc" && alreadyInCc)) {
+    setComposeError("Ese destinatario ya está agregado.");
+    return;
+  }
+  if (role === "to" && alreadyInCc) {
+    selectedRecipients.cc = selectedRecipients.cc.filter(
+      (selected) => selected.correo_institucional.toLowerCase() !== email,
+    );
+    renderRecipientChips("cc");
+  }
+  if (selectedRecipients.to.length + selectedRecipients.cc.length >= 50) {
+    setComposeError("Puedes agregar como máximo 50 destinatarios únicos.");
+    return;
+  }
+
+  selectedRecipients[role].push(recipient);
+  renderRecipientChips(role);
+  inputFor(role).value = "";
+  suggestionsFor(role).replaceChildren();
+  suggestionsFor(role).classList.add("hidden");
+  setComposeError("");
+  inputFor(role).focus();
+}
+
+function renderRecipientSuggestions(role, items) {
+  const list = suggestionsFor(role);
+  const selectedEmails = new Set([
+    ...selectedRecipients[role].map((recipient) => recipient.correo_institucional.toLowerCase()),
+    ...recipientsOtherThan(role).map((recipient) => recipient.correo_institucional.toLowerCase()),
+  ]);
+  const available = items.filter((item) => !selectedEmails.has(item.correo_institucional.toLowerCase()));
+  list.replaceChildren();
+
+  if (available.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "px-3 py-2 text-xs text-[#697386]";
+    empty.textContent = "No se encontraron usuarios disponibles.";
+    list.append(empty);
+  } else {
+    for (const user of available) {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.role = "option";
+      option.dataset.recipientEmail = user.correo_institucional;
+      option.dataset.recipientRole = role;
+      option.dataset.recipientId = user.id_usuario;
+      option.dataset.recipientName = user.nombre_completo;
+      option.dataset.accountRole = user.rol;
+      option.className = "block w-full rounded-lg px-3 py-2 text-left transition hover:bg-[#fff0f0] focus:bg-[#fff0f0] focus:outline-none";
+      const name = document.createElement("span");
+      name.className = "block text-sm font-medium text-[#343b48]";
+      name.textContent = user.nombre_completo;
+      const detail = document.createElement("span");
+      detail.className = "block text-xs text-[#697386]";
+      detail.textContent = `${user.correo_institucional} · ${roleLabel(user.rol)}`;
+      option.append(name, detail);
+      list.append(option);
+    }
+  }
+  list.classList.remove("hidden");
+}
+
+async function searchRecipients(role) {
+  const query = inputFor(role).value.trim();
+  const requestId = ++recipientRequestIds[role];
+  const list = suggestionsFor(role);
+  if (query.length < 2) {
+    list.replaceChildren();
+    list.classList.add("hidden");
+    return;
+  }
+
+  try {
+    const response = await fetch(`/api/v1/mensajes/destinatarios?q=${encodeURIComponent(query)}`, {
+      credentials: "same-origin",
+    });
+    if (requestId !== recipientRequestIds[role]) return;
+    if (response.status === 401) {
+      window.location.replace("/");
+      return;
+    }
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message ?? "No se pudieron buscar destinatarios.");
+    renderRecipientSuggestions(role, data.items);
+  } catch {
+    if (requestId !== recipientRequestIds[role]) return;
+    list.replaceChildren();
+    const error = document.createElement("p");
+    error.className = "px-3 py-2 text-xs text-[#a40000]";
+    error.textContent = "No se pudieron cargar las coincidencias. Intenta de nuevo.";
+    list.append(error);
+    list.classList.remove("hidden");
+  }
+}
+
+function openCompose() {
+  for (const role of ["to", "cc"]) {
+    clearTimeout(recipientSearchTimers[role]);
+    recipientRequestIds[role] += 1;
+  }
+  composeForm.reset();
+  selectedRecipients.to.length = 0;
+  selectedRecipients.cc.length = 0;
+  renderRecipientChips("to");
+  renderRecipientChips("cc");
+  document.querySelector("#cc-recipient-section").classList.add("hidden");
+  document.querySelector("#toggle-cc").setAttribute("aria-expanded", "false");
+  toRecipientSuggestions.replaceChildren();
+  ccRecipientSuggestions.replaceChildren();
+  toRecipientSuggestions.classList.add("hidden");
+  ccRecipientSuggestions.classList.add("hidden");
+  document.querySelector("#body-character-count").textContent = "0";
+  setComposeError("");
+  composeDialog.classList.remove("hidden");
+  composeDialog.classList.add("flex");
+  document.body.classList.add("overflow-hidden");
+  toRecipientInput.focus();
+}
+
+function closeCompose(force = false) {
+  if (sendingMessage && !force) return;
+  composeDialog.classList.add("hidden");
+  composeDialog.classList.remove("flex");
+  document.body.classList.remove("overflow-hidden");
 }
 
 function roleLabel(role) {
@@ -156,7 +346,7 @@ function showListLoading() {
   emptyState.classList.add("hidden");
 }
 
-async function loadInbox(page = currentPage) {
+async function loadInbox(page = currentPage, { quiet = false } = {}) {
   const requestId = ++listRequestId;
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
   const query = messageSearch.value.trim();
@@ -164,7 +354,7 @@ async function loadInbox(page = currentPage) {
   if (unreadFilter.checked) params.set("unreadOnly", "true");
   if (attachmentFilter.checked) params.set("withAttachments", "true");
 
-  showListLoading();
+  if (!quiet) showListLoading();
   try {
     const response = await fetch(`/api/v1/mensajes/entrada?${params}`, { credentials: "same-origin" });
     if (response.status === 401) {
@@ -181,6 +371,7 @@ async function loadInbox(page = currentPage) {
     renderInbox(data);
   } catch (error) {
     if (requestId !== listRequestId) return;
+    if (quiet) return;
     messageList.replaceChildren();
     emptyState.classList.remove("hidden");
     emptyState.querySelector("p:first-child").textContent = "No se pudo cargar la bandeja";
@@ -293,7 +484,149 @@ messageDialog.addEventListener("click", (event) => {
   if (event.target === messageDialog) closeMessage();
 });
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !composeDialog.classList.contains("hidden")) {
+    closeCompose();
+    return;
+  }
   if (event.key === "Escape" && !messageDialog.classList.contains("hidden")) closeMessage();
+});
+
+document.querySelectorAll("[data-open-compose]").forEach((button) => {
+  button.addEventListener("click", openCompose);
+});
+document.querySelector("#close-compose").addEventListener("click", closeCompose);
+document.querySelector("#cancel-compose").addEventListener("click", closeCompose);
+composeDialog.addEventListener("click", (event) => {
+  if (event.target === composeDialog) closeCompose();
+});
+
+document.querySelector("#toggle-cc").addEventListener("click", (event) => {
+  const section = document.querySelector("#cc-recipient-section");
+  const isExpanded = event.currentTarget.getAttribute("aria-expanded") === "true";
+  section.classList.toggle("hidden", isExpanded);
+  event.currentTarget.setAttribute("aria-expanded", String(!isExpanded));
+  if (!isExpanded) ccRecipientInput.focus();
+});
+
+for (const [role, input, list] of [
+  ["to", toRecipientInput, toRecipientSuggestions],
+  ["cc", ccRecipientInput, ccRecipientSuggestions],
+]) {
+  input.addEventListener("input", () => {
+    setComposeError("");
+    clearTimeout(recipientSearchTimers[role]);
+    recipientSearchTimers[role] = setTimeout(() => searchRecipients(role), 180);
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const firstOption = list.querySelector("button[data-recipient-email]");
+      if (firstOption) {
+        addRecipient(role, {
+          id_usuario: firstOption.dataset.recipientId,
+          nombre_completo: firstOption.dataset.recipientName,
+          correo_institucional: firstOption.dataset.recipientEmail,
+          rol: firstOption.dataset.accountRole,
+        });
+      }
+    }
+    if (event.key === "Escape") list.classList.add("hidden");
+  });
+  list.addEventListener("click", (event) => {
+    const option = event.target.closest("button[data-recipient-email]");
+    if (!option) return;
+    addRecipient(role, {
+      id_usuario: option.dataset.recipientId,
+      nombre_completo: option.dataset.recipientName,
+      correo_institucional: option.dataset.recipientEmail,
+      rol: option.dataset.accountRole,
+    });
+  });
+}
+
+document.addEventListener("click", (event) => {
+  if (!document.querySelector("#to-recipient-group").contains(event.target)) {
+    toRecipientSuggestions.classList.add("hidden");
+  }
+  if (!document.querySelector("#cc-recipient-section").contains(event.target)) {
+    ccRecipientSuggestions.classList.add("hidden");
+  }
+});
+
+for (const container of [
+  document.querySelector("#to-recipient-chips"),
+  document.querySelector("#cc-recipient-chips"),
+]) {
+  container.addEventListener("click", (event) => {
+    const remove = event.target.closest("[data-remove-recipient]");
+    if (!remove) return;
+    const role = remove.dataset.recipientRole;
+    selectedRecipients[role] = selectedRecipients[role].filter(
+      (recipient) => recipient.correo_institucional !== remove.dataset.removeRecipient,
+    );
+    renderRecipientChips(role);
+  });
+}
+
+document.querySelector("#compose-body").addEventListener("input", (event) => {
+  document.querySelector("#body-character-count").textContent = event.currentTarget.value.length;
+});
+
+composeForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (sendingMessage) return;
+  if (selectedRecipients.to.length === 0) {
+    setComposeError("Agrega al menos un destinatario en Para.");
+    toRecipientInput.focus();
+    return;
+  }
+
+  const payload = {
+    to: selectedRecipients.to.map((recipient) => recipient.correo_institucional),
+    cc: selectedRecipients.cc.map((recipient) => recipient.correo_institucional),
+    subject: document.querySelector("#compose-subject").value.trim(),
+    body: document.querySelector("#compose-body").value.trim(),
+  };
+  if (!payload.subject || !payload.body) {
+    setComposeError("Escribe el asunto y el contenido del mensaje.");
+    return;
+  }
+
+  sendingMessage = true;
+  sendMessageButton.disabled = true;
+  sendMessageButton.querySelector("span").textContent = "Enviando…";
+  setComposeError("");
+  try {
+    const response = await fetch("/api/v1/mensajes/enviar", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (response.status === 401) {
+      window.location.replace("/");
+      return;
+    }
+    const result = await response.json();
+    if (!response.ok) {
+      const invalidEmails = Array.isArray(result.invalidRecipients) ? ` (${result.invalidRecipients.join(", ")})` : "";
+      setComposeError(`${result.message ?? "No se pudo enviar el mensaje."}${invalidEmails}`);
+      return;
+    }
+
+    sendingMessage = false;
+    closeCompose(true);
+    showToast(result.terminos_enmascarados
+      ? `Mensaje enviado a ${result.destinatarios} destinatario(s); se enmascararon términos restringidos.`
+      : `Mensaje enviado a ${result.destinatarios} destinatario(s).`);
+    await loadInbox(1);
+  } catch {
+    setComposeError("No se pudo conectar con el servicio. El mensaje no se envió.");
+  } finally {
+    sendingMessage = false;
+    sendMessageButton.disabled = false;
+    sendMessageButton.querySelector("span").textContent = "Enviar mensaje";
+  }
 });
 
 document.querySelectorAll("[data-coming-soon]").forEach((button) => {
@@ -325,6 +658,7 @@ async function loadCurrentUser() {
     document.querySelector("#user-name").textContent = user.name;
     document.querySelector("#user-role").textContent = roleLabel(user.role);
     document.querySelector("#user-avatar").textContent = initials(user.name);
+    document.querySelector("#compose-from").textContent = `De: ${user.name} · ${user.email}`;
     return true;
   } catch {
     window.location.replace("/");
@@ -333,5 +667,15 @@ async function loadCurrentUser() {
 }
 
 loadCurrentUser().then((authenticated) => {
-  if (authenticated) loadInbox(1);
+  if (!authenticated) return;
+  loadInbox(1);
+  const refreshIfVisible = () => {
+    if (document.visibilityState === "visible"
+      && composeDialog.classList.contains("hidden")
+      && messageDialog.classList.contains("hidden")) {
+      loadInbox(currentPage, { quiet: true });
+    }
+  };
+  window.setInterval(refreshIfVisible, 30000);
+  document.addEventListener("visibilitychange", refreshIfVisible);
 });

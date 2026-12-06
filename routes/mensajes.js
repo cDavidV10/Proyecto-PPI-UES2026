@@ -14,8 +14,234 @@ const listQuerySchema = z.object({
 }).strict();
 
 const messageIdSchema = z.string().regex(/^[1-9]\d{0,18}$/);
+const recipientQuerySchema = z.object({ q: z.string().trim().min(2).max(100) }).strict();
+const recipientEmailSchema = z.string().trim().email().max(180).transform((email) => email.toLowerCase());
+const sendMessageSchema = z.object({
+  to: z.array(recipientEmailSchema).min(1).max(50),
+  cc: z.array(recipientEmailSchema).max(50).default([]),
+  subject: z.string().trim().min(1).max(150),
+  body: z.string().trim().min(1).max(10000),
+}).strict().superRefine((message, context) => {
+  const uniqueTo = new Set(message.to);
+  const uniqueCc = new Set(message.cc.filter((email) => !uniqueTo.has(email)));
+  if (uniqueTo.size + uniqueCc.size > 50) {
+    context.addIssue({ code: "custom", path: ["to"], message: "No puedes agregar más de 50 destinatarios." });
+  }
+});
+
+function normalizedTextWithOffsets(value) {
+  let normalized = "";
+  const starts = [];
+  const ends = [];
+
+  for (let offset = 0; offset < value.length;) {
+    const character = String.fromCodePoint(value.codePointAt(offset));
+    const nextOffset = offset + character.length;
+    const folded = character.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es-SV");
+    for (const foldedCharacter of folded) {
+      if (/\s/u.test(foldedCharacter)) {
+        if (normalized.endsWith(" ")) {
+          ends[ends.length - 1] = nextOffset;
+        } else {
+          normalized += " ";
+          starts.push(offset);
+          ends.push(nextOffset);
+        }
+        continue;
+      }
+      normalized += foldedCharacter;
+      for (let index = 0; index < foldedCharacter.length; index += 1) {
+        starts.push(offset);
+        ends.push(nextOffset);
+      }
+    }
+    offset = nextOffset;
+  }
+
+  return { normalized, starts, ends };
+}
+
+function maskProhibitedTerms(value, terms) {
+  const mappedText = normalizedTextWithOffsets(value);
+  const spans = [];
+  const orderedTerms = terms
+    .map((term) => ({ ...term, pattern: normalizedTextWithOffsets(term.termino.trim()).normalized.trim() }))
+    .filter((term) => term.pattern.length > 0)
+    .sort((left, right) => right.pattern.length - left.pattern.length);
+
+  for (const term of orderedTerms) {
+    const escapedPattern = term.pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
+    const matcher = new RegExp(`(?<![\\p{L}\\p{N}])${escapedPattern}(?![\\p{L}\\p{N}])`, "gu");
+    for (const match of mappedText.normalized.matchAll(matcher)) {
+      const start = mappedText.starts[match.index];
+      const end = mappedText.ends[match.index + match[0].length - 1];
+      if (start === undefined || end === undefined) continue;
+      if (spans.some((span) => start < span.end && end > span.start)) continue;
+      spans.push({ start, end, mask: term.mascara || "****" });
+    }
+  }
+
+  let masked = value;
+  for (const span of spans.sort((left, right) => right.start - left.start)) {
+    masked = `${masked.slice(0, span.start)}${span.mask}${masked.slice(span.end)}`;
+  }
+  return { value: masked, changed: spans.length > 0 };
+}
 
 mensajes.use(requireApiAuth);
+
+mensajes.get("/destinatarios", async (req, res) => {
+  const parsed = recipientQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    return res.status(422).json({ message: "Escribe al menos dos caracteres para buscar destinatarios." });
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT id_usuario::text AS id_usuario,
+              nombre_completo,
+              correo_institucional,
+              rol
+       FROM public.usuarios
+       WHERE activo = TRUE
+         AND (nombre_completo ILIKE '%' || $1 || '%'
+              OR correo_institucional ILIKE '%' || $1 || '%')
+       ORDER BY nombre_completo, correo_institucional
+       LIMIT 10`,
+      [parsed.data.q],
+    );
+    return res.status(200).json({ items: result.rows });
+  } catch (error) {
+    console.error("No se pudo buscar destinatarios:", error.code ?? error.name ?? "Error");
+    return res.status(503).json({ message: "No se pudieron buscar destinatarios. Intenta de nuevo." });
+  }
+});
+
+mensajes.post("/enviar", async (req, res) => {
+  const parsed = sendMessageSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(422).json({ message: "Revisa destinatarios, asunto y contenido del mensaje." });
+  }
+
+  const { to, cc, subject, body } = parsed.data;
+  const uniqueTo = [...new Set(to)];
+  const recipientsInTo = new Set(uniqueTo);
+  const recipients = [
+    ...uniqueTo.map((email) => ({ email, role: "PARA" })),
+    ...[...new Set(cc)].filter((email) => !recipientsInTo.has(email)).map((email) => ({ email, role: "CC" })),
+  ];
+  const senderId = req.authenticatedUser.id;
+  let client;
+
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+
+    const senderResult = await client.query(
+      "SELECT id_usuario FROM public.usuarios WHERE id_usuario = $1 AND activo = TRUE",
+      [senderId],
+    );
+    if (senderResult.rowCount !== 1) {
+      await client.query("ROLLBACK");
+      return res.status(401).json({ message: "La cuenta ya no está activa. Inicia sesión nuevamente." });
+    }
+
+    const emailList = recipients.map((recipient) => recipient.email);
+    const recipientResult = await client.query(
+      `SELECT id_usuario::text AS id_usuario,
+              lower(correo_institucional) AS correo_institucional
+       FROM public.usuarios
+       WHERE activo = TRUE
+         AND lower(correo_institucional) = ANY($1::text[])`,
+      [emailList],
+    );
+    const userByEmail = new Map(recipientResult.rows.map((user) => [user.correo_institucional, user]));
+    const missing = emailList.filter((email) => !userByEmail.has(email));
+    if (missing.length > 0) {
+      await client.query("ROLLBACK");
+      return res.status(422).json({
+        message: "Uno o más correos no pertenecen a usuarios activos de la institución.",
+        invalidRecipients: missing,
+      });
+    }
+
+    const termsResult = await client.query(
+      `SELECT termino, mascara
+       FROM public.terminos_prohibidos
+       WHERE activo = TRUE
+       ORDER BY char_length(termino) DESC`,
+    );
+    const subjectResult = maskProhibitedTerms(subject, termsResult.rows);
+    const bodyResult = maskProhibitedTerms(body, termsResult.rows);
+    if (subjectResult.value.length > 150 || bodyResult.value.length > 10000) {
+      await client.query("ROLLBACK");
+      return res.status(422).json({ message: "El mensaje excede el límite de caracteres al aplicar el enmascaramiento." });
+    }
+
+    const recipientIds = recipients.map((recipient) => userByEmail.get(recipient.email).id_usuario);
+    const mailboxOwners = [...new Set([senderId, ...recipientIds])];
+    await client.query(
+      `INSERT INTO public.buzones (id_usuario, tipo_buzon)
+       SELECT owners.id_usuario, mailbox.tipo_buzon
+       FROM unnest($1::bigint[]) AS owners(id_usuario)
+       CROSS JOIN (VALUES ('ENTRADA'::varchar(10)), ('SALIDA'::varchar(10))) AS mailbox(tipo_buzon)
+       ON CONFLICT (id_usuario, tipo_buzon) DO NOTHING`,
+      [mailboxOwners],
+    );
+
+    const messageResult = await client.query(
+      `INSERT INTO public.mensajes (id_remitente_usuario, asunto, cuerpo)
+       VALUES ($1, $2, $3)
+       RETURNING id_mensaje::text AS id_mensaje, fecha_envio`,
+      [senderId, subjectResult.value, bodyResult.value],
+    );
+    const message = messageResult.rows[0];
+
+    const senderDeliveryResult = await client.query(
+      `INSERT INTO public.entregas_mensaje
+         (id_mensaje, id_buzon, rol_participante, estado_lectura, fecha_lectura)
+       SELECT $1, b.id_buzon, 'REMITENTE', 'LEIDO', NOW()
+       FROM public.buzones b
+       WHERE b.id_usuario = $2 AND b.tipo_buzon = 'SALIDA'
+       RETURNING id_entrega`,
+      [message.id_mensaje, senderId],
+    );
+    if (senderDeliveryResult.rowCount !== 1) throw new Error("No se creó la entrega de salida del remitente.");
+
+    const deliveryResult = await client.query(
+      `INSERT INTO public.entregas_mensaje
+         (id_mensaje, id_buzon, rol_participante, estado_lectura)
+       SELECT $1, b.id_buzon, targets.rol_participante, 'NO_LEIDO'
+       FROM unnest($2::bigint[], $3::varchar(15)[]) AS targets(id_usuario, rol_participante)
+       JOIN public.buzones b
+         ON b.id_usuario = targets.id_usuario AND b.tipo_buzon = 'ENTRADA'
+       RETURNING id_entrega`,
+      [message.id_mensaje, recipientIds, recipients.map((recipient) => recipient.role)],
+    );
+    if (deliveryResult.rowCount !== recipients.length) throw new Error("No se crearon todas las entregas destinatarias.");
+
+    await client.query(
+      `INSERT INTO public.registros_auditoria (id_usuario, tipo_evento, resultado, detalle)
+       VALUES ($1, 'ENVIO_MENSAJE', 'EXITO', $2)`,
+      [senderId, `id_mensaje=${message.id_mensaje}; destinatarios=${deliveryResult.rowCount}; terminos_enmascarados=${subjectResult.changed || bodyResult.changed}`],
+    );
+
+    await client.query("COMMIT");
+    return res.status(201).json({
+      id_mensaje: message.id_mensaje,
+      asunto: subjectResult.value,
+      fecha_envio: message.fecha_envio,
+      destinatarios: deliveryResult.rowCount,
+      terminos_enmascarados: subjectResult.changed || bodyResult.changed,
+    });
+  } catch (error) {
+    if (client) await client.query("ROLLBACK").catch(() => {});
+    console.error("No se pudo enviar el mensaje:", error.code ?? error.name ?? "Error");
+    return res.status(503).json({ message: "No se pudo enviar el mensaje. Intenta de nuevo." });
+  } finally {
+    client?.release();
+  }
+});
 
 mensajes.get("/entrada", async (req, res) => {
   const parsed = listQuerySchema.safeParse(req.query);

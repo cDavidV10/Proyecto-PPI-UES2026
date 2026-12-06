@@ -8,7 +8,7 @@ import { mensajeria } from "../routes/mensajeria.js";
 const app = express();
 app.locals.db = pool;
 
-app.use(json({ limit: "16kb" }));
+app.use(json({ limit: "48kb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use("/", mensajeria);
 app.use("/api/v1/auth", auth);
