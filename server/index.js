@@ -16,6 +16,21 @@ app.locals.db = pool;
 app.locals.io = io;
 
 io.use(async (socket, next) => {
+  const origin = socket.handshake.headers.origin;
+  if (origin) {
+    try {
+      const originHost = new URL(origin).host.toLowerCase();
+      const requestHost = socket.request.headers.host?.toLowerCase();
+      if (!requestHost || originHost !== requestHost) {
+        next(new Error("unauthorized"));
+        return;
+      }
+    } catch {
+      next(new Error("unauthorized"));
+      return;
+    }
+  }
+
   const session = readSessionInfo(socket.request);
   if (!session) {
     next(new Error("unauthorized"));
