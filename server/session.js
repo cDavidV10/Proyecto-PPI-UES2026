@@ -85,3 +85,11 @@ export function requireAuth(req, res, next) {
   res.setHeader("Cache-Control", "no-store");
   return next();
 }
+
+export function requireApiAuth(req, res, next) {
+  const user = readSession(req);
+  if (!user) return res.status(401).json({ message: "La sesión expiró. Inicia sesión nuevamente." });
+  req.authenticatedUser = user;
+  res.setHeader("Cache-Control", "private, no-store");
+  return next();
+}
