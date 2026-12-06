@@ -7,6 +7,6 @@ mensajeria.get("/", (req, res) => {
   return res.sendFile(process.cwd() + "/client/index.html");
 });
 
-mensajeria.get(["/bandeja", "/inbox.html"], requireAuth, (_req, res) => {
+mensajeria.get(["/bandeja", "/inbox.html", "/salida"], requireAuth, (_req, res) => {
   return res.sendFile(process.cwd() + "/client/inbox.html");
 });
