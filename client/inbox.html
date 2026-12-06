@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#ffffff" />
     <title>Bandeja de entrada · Mensajería UES</title>
     <link rel="stylesheet" href="/tailwind.css" />
+    <script src="/notification.js" defer></script>
     <script src="/inbox.js" defer></script>
   </head>
   <body class="min-h-screen bg-[#f7f8fa] font-sans text-[#252932] antialiased">
@@ -34,11 +35,23 @@
             <input id="global-search" type="search" placeholder="Buscar en el sistema" class="h-10 w-full rounded-xl border border-[#e1e5eb] bg-[#f7f8fa] pl-10 pr-3 text-sm outline-none transition placeholder:text-[#778092] focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10" />
           </label>
 
-          <button type="button" data-coming-soon="Las notificaciones estarán disponibles próximamente." aria-label="Notificaciones" class="grid size-10 shrink-0 place-items-center rounded-full bg-[#f1f3f6] text-[#606a79] transition hover:bg-[#fff0f0] hover:text-[#870000]">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5">
-              <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 12h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </button>
+<div class="relative">
+            <button id="notification-button" type="button" aria-label="Notificaciones" aria-expanded="false" aria-controls="notification-panel" class="relative grid size-10 shrink-0 place-items-center rounded-full bg-[#f1f3f6] text-[#606a79] transition hover:bg-[#fff0f0] hover:text-[#870000]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 12h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <span id="notification-count" class="absolute -right-0.5 -top-0.5 hidden min-w-4 rounded-full bg-[#870000] px-1 py-0.5 text-[9px] font-bold leading-3 text-white">0</span>
+            </button>
+            <section id="notification-panel" role="region" aria-label="Centro de notificaciones" class="absolute right-0 top-12 z-50 hidden w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-[#dfe3e9] bg-white shadow-xl">
+              <header class="flex items-center justify-between border-b border-[#e1e5eb] px-4 py-3">
+                <div><h2 class="text-sm font-bold text-[#252932]">Notificaciones</h2><p id="notification-total" class="mt-0.5 text-[11px] text-[#778092]">Cargando...</p></div>
+                <button id="notification-close" type="button" aria-label="Cerrar notificaciones" class="grid size-8 place-items-center rounded-lg text-lg text-[#697386] hover:bg-[#f1f2f4]">&times;</button>
+              </header>
+              <p id="notification-error" role="status" class="hidden px-4 py-3 text-xs text-[#a40000]"></p>
+              <div id="notification-list" class="max-h-[min(60vh,420px)] overflow-y-auto">
+                <p id="notification-empty" class="hidden px-4 py-8 text-center text-xs text-[#697386]">No tienes mensajes sin leer.</p>
+              </div>
+              <footer class="border-t border-[#e1e5eb] px-4 py-3 text-center"><a href="/bandeja" class="text-xs font-semibold text-[#870000] hover:underline">Ver bandeja de entrada</a></footer>
+            </section>
+          </div>
           <div class="flex shrink-0 items-center gap-2.5">
             <span id="user-avatar" class="grid size-10 place-items-center rounded-full bg-[#e9ecf0] text-sm font-bold text-[#343b48]">U</span>
             <span class="hidden min-w-0 sm:block">

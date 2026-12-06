@@ -194,6 +194,7 @@ async function loadMessage() {
     if (readResponse.ok) {
       message.estado_lectura = "LEIDO";
       document.querySelector("#message-state-label").textContent = "Recibido · Leído";
+      window.dispatchEvent(new Event("notifications-updated"));
     } else {
       showToast("El mensaje se abrió, pero no se pudo actualizar su estado de lectura.");
     }
