@@ -22,7 +22,6 @@ const previousPageButton = document.querySelector("#previous-page");
 const nextPageButton = document.querySelector("#next-page");
 const emptyState = document.querySelector("#empty-state");
 const toast = document.querySelector("#toast");
-const messageDialog = document.querySelector("#message-dialog");
 const composeDialog = document.querySelector("#compose-dialog");
 const composeForm = document.querySelector("#compose-form");
 const composeError = document.querySelector("#compose-error");
@@ -446,74 +445,43 @@ async function loadInbox(page = currentPage, { quiet = false } = {}) {
   }
 }
 
-function closeMessage() {
-  messageDialog.classList.add("hidden");
-  messageDialog.classList.remove("flex");
-  document.body.classList.remove("overflow-hidden");
+function openMessage(id) {
+  window.location.assign(`/mensajes/${encodeURIComponent(id)}?buzon=${currentMailbox}`);
 }
 
-function formatBytes(value) {
-  const bytes = Number(value);
-  if (!Number.isFinite(bytes) || bytes <= 0) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
+async function applyReplyDraft() {
+  const rawDraft = sessionStorage.getItem("mensajeria-reply-draft");
+  if (!rawDraft) return;
+  sessionStorage.removeItem("mensajeria-reply-draft");
 
-async function openMessage(id) {
+  let draft;
   try {
-    const response = await fetch(`/api/v1/mensajes/${currentMailbox}/${encodeURIComponent(id)}`, { credentials: "same-origin" });
+    draft = JSON.parse(rawDraft);
+  } catch {
+    return;
+  }
+  if (typeof draft.email !== "string" || typeof draft.subject !== "string") return;
+
+  openCompose();
+  document.querySelector("#compose-subject").value = draft.subject.slice(0, 150);
+  try {
+    const response = await fetch(`/api/v1/mensajes/destinatarios?q=${encodeURIComponent(draft.email)}`, {
+      credentials: "same-origin",
+    });
     if (response.status === 401) {
       window.location.replace("/");
       return;
     }
-    const message = await response.json();
-    if (!response.ok) throw new Error(message.message ?? "No se pudo abrir el mensaje.");
-
-    document.querySelector("#detail-subject").textContent = message.asunto;
-    document.querySelector("#detail-sender").textContent = `${message.remitente} (${message.correo_remitente})`;
-    document.querySelector("#detail-date").textContent = formatDate(message.fecha_envio);
-    document.querySelector("#detail-body").textContent = message.cuerpo;
-    document.querySelector("#detail-recipients").textContent = message.destinatarios
-      .map((recipient) => `${recipient.rol}: ${recipient.nombre}${recipient.correo ? ` (${recipient.correo})` : ""}`)
-      .join(" · ");
-
-    const attachmentList = document.querySelector("#detail-attachments");
-    attachmentList.replaceChildren();
-    document.querySelector("#no-attachments").classList.toggle("hidden", message.adjuntos.length > 0);
-    for (const attachment of message.adjuntos) {
-      const item = document.createElement("li");
-      item.className = "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e1e5eb] px-3 py-2";
-      const name = document.createElement("span");
-      name.textContent = attachment.nombre_original;
-      const metadata = document.createElement("span");
-      metadata.className = "text-xs text-[#697386]";
-      metadata.textContent = `${formatBytes(attachment.tamano_bytes)} · ${attachment.estado_seguridad}`;
-      item.append(name, metadata);
-      attachmentList.append(item);
+    const data = await response.json();
+    const recipient = data.items?.find((user) => user.correo_institucional.toLowerCase() === draft.email.toLowerCase());
+    if (!response.ok || !recipient) {
+      setComposeError("No encontré una cuenta activa para responder a este remitente.");
+      return;
     }
-
-    messageDialog.classList.remove("hidden");
-    messageDialog.classList.add("flex");
-    document.body.classList.add("overflow-hidden");
-
-    if (currentMailbox === "entrada" && message.estado_lectura === "NO_LEIDO") {
-      const readResponse = await fetch(`/api/v1/mensajes/entrada/${encodeURIComponent(id)}/leer`, {
-        method: "POST",
-        credentials: "same-origin",
-      });
-      if (readResponse.status === 401) {
-        window.location.replace("/");
-        return;
-      }
-      if (!readResponse.ok) {
-        const error = await readResponse.json();
-        throw new Error(error.message ?? "No se pudo marcar el mensaje como leído.");
-      }
-      await loadInbox(currentPage);
-    }
-  } catch (error) {
-    showToast(error.message ?? "No se pudo abrir el mensaje.");
+    addRecipient("to", recipient);
+    document.querySelector("#compose-body").focus();
+  } catch {
+    setComposeError("No se pudo cargar el remitente para responder. Intenta de nuevo.");
   }
 }
 
@@ -545,16 +513,11 @@ messageList.addEventListener("click", (event) => {
   if (button) openMessage(button.dataset.messageId);
 });
 
-document.querySelector("#close-message").addEventListener("click", closeMessage);
-messageDialog.addEventListener("click", (event) => {
-  if (event.target === messageDialog) closeMessage();
-});
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !composeDialog.classList.contains("hidden")) {
     closeCompose();
     return;
   }
-  if (event.key === "Escape" && !messageDialog.classList.contains("hidden")) closeMessage();
 });
 
 document.querySelectorAll("[data-open-compose]").forEach((button) => {
@@ -743,10 +706,10 @@ loadCurrentUser().then((authenticated) => {
   if (!authenticated) return;
   configureMailbox();
   loadInbox(1);
+  if (new URLSearchParams(window.location.search).has("responder")) applyReplyDraft();
   const refreshIfVisible = () => {
     if (document.visibilityState === "visible"
-      && composeDialog.classList.contains("hidden")
-      && messageDialog.classList.contains("hidden")) {
+      && composeDialog.classList.contains("hidden")) {
       loadInbox(currentPage, { quiet: true });
     }
   };

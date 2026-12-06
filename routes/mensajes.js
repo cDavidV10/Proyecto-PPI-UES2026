@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { realpath, stat } from "node:fs/promises";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import { pool } from "../server/database.js";
 import { requireApiAuth } from "../server/session.js";
@@ -14,6 +16,7 @@ const listQuerySchema = z.object({
 }).strict();
 
 const messageIdSchema = z.string().regex(/^[1-9]\d{0,18}$/);
+const mailboxSchema = z.enum(["entrada", "salida"]);
 const recipientQuerySchema = z.object({ q: z.string().trim().min(2).max(100) }).strict();
 const recipientEmailSchema = z.string().trim().email().max(180).transform((email) => email.toLowerCase());
 const sendMessageSchema = z.object({
@@ -655,6 +658,109 @@ mensajes.get("/salida/:id", async (req, res) => {
   } catch (error) {
     console.error("No se pudo abrir el mensaje enviado:", error.code ?? error.name ?? "Error");
     return res.status(503).json({ message: "No se pudo abrir el mensaje enviado. Intenta de nuevo." });
+  }
+});
+
+mensajes.delete("/:mailbox/:id", async (req, res) => {
+  const mailbox = mailboxSchema.safeParse(req.params.mailbox);
+  const id = messageIdSchema.safeParse(req.params.id);
+  if (!mailbox.success || !id.success) {
+    return res.status(422).json({ message: "La bandeja o el identificador del mensaje no son válidos." });
+  }
+
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const result = await client.query(
+      `UPDATE public.entregas_mensaje e
+       SET visible = FALSE
+       FROM public.buzones b
+       JOIN public.usuarios propietario
+         ON propietario.id_usuario = b.id_usuario AND propietario.activo = TRUE
+       WHERE e.id_buzon = b.id_buzon
+         AND b.id_usuario = $1
+         AND b.tipo_buzon = CASE $3::text WHEN 'entrada' THEN 'ENTRADA' ELSE 'SALIDA' END
+         AND e.id_mensaje = $2
+         AND e.visible = TRUE
+         AND (($3::text = 'entrada' AND e.rol_participante IN ('PARA', 'CC'))
+              OR ($3::text = 'salida' AND e.rol_participante = 'REMITENTE'))
+       RETURNING e.id_mensaje::text AS id_mensaje`,
+      [req.authenticatedUser.id, id.data, mailbox.data],
+    );
+    if (result.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ message: "No se encontró el mensaje en tu bandeja." });
+    }
+
+    await client.query(
+      `INSERT INTO public.registros_auditoria (id_usuario, tipo_evento, resultado, detalle)
+       VALUES ($1, 'ELIMINAR_MENSAJE', 'EXITO', $2)`,
+      [req.authenticatedUser.id, `id_mensaje=${id.data}; buzon=${mailbox.data}`],
+    );
+    await client.query("COMMIT");
+    return res.status(204).end();
+  } catch (error) {
+    if (client) await client.query("ROLLBACK").catch(() => {});
+    console.error("No se pudo eliminar el mensaje:", error.code ?? error.name ?? "Error");
+    return res.status(503).json({ message: "No se pudo eliminar el mensaje. Intenta de nuevo." });
+  } finally {
+    client?.release();
+  }
+});
+
+mensajes.get("/:mailbox/:id/anexos/:attachmentId", async (req, res) => {
+  const mailbox = mailboxSchema.safeParse(req.params.mailbox);
+  const id = messageIdSchema.safeParse(req.params.id);
+  const attachmentId = messageIdSchema.safeParse(req.params.attachmentId);
+  if (!mailbox.success || !id.success || !attachmentId.success) {
+    return res.status(422).json({ message: "La solicitud del anexo no es válida." });
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT a.nombre_original, a.ruta_almacenamiento
+       FROM public.adjuntos a
+       JOIN public.entregas_mensaje e ON e.id_mensaje = a.id_mensaje
+       JOIN public.buzones b ON b.id_buzon = e.id_buzon
+       JOIN public.usuarios propietario
+         ON propietario.id_usuario = b.id_usuario AND propietario.activo = TRUE
+       WHERE a.id_adjunto = $1
+         AND a.id_mensaje = $2
+         AND a.estado_seguridad = 'APROBADO'
+         AND b.id_usuario = $3
+         AND b.tipo_buzon = CASE $4::text WHEN 'entrada' THEN 'ENTRADA' ELSE 'SALIDA' END
+         AND e.visible = TRUE
+         AND (($4::text = 'entrada' AND e.rol_participante IN ('PARA', 'CC'))
+              OR ($4::text = 'salida' AND e.rol_participante = 'REMITENTE'))
+       LIMIT 1`,
+      [attachmentId.data, id.data, req.authenticatedUser.id, mailbox.data],
+    );
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: "No se encontró un anexo disponible para este mensaje." });
+    }
+
+    const storageRoot = resolve(process.env.ATTACHMENTS_DIRECTORY?.trim() || "storage/attachments");
+    const storedPath = result.rows[0].ruta_almacenamiento;
+    const targetPath = isAbsolute(storedPath) ? resolve(storedPath) : resolve(storageRoot, storedPath);
+    const rootRealPath = await realpath(storageRoot);
+    const targetRealPath = await realpath(targetPath);
+    const relativePath = relative(rootRealPath, targetRealPath);
+    if (!relativePath || relativePath === ".." || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath)) {
+      return res.status(404).json({ message: "No se encontró el archivo solicitado." });
+    }
+    const fileInfo = await stat(targetRealPath);
+    if (!fileInfo.isFile()) return res.status(404).json({ message: "No se encontró el archivo solicitado." });
+
+    res.setHeader("Cache-Control", "private, no-store");
+    return res.download(targetRealPath, result.rows[0].nombre_original, (error) => {
+      if (error && !res.headersSent) {
+        res.status(404).json({ message: "No se pudo descargar el anexo." });
+      }
+    });
+  } catch (error) {
+    console.error("No se pudo descargar el anexo:", error.code ?? error.name ?? "Error");
+    return res.status(404).json({ message: "No se encontró el archivo solicitado." });
   }
 });
 

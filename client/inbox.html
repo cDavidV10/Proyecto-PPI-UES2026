@@ -167,31 +167,6 @@
         </main>
       </div>
 
-      <div id="message-dialog" class="fixed inset-0 z-40 hidden items-center justify-center bg-[#20242c]/40 p-4" role="presentation">
-        <section role="dialog" aria-modal="true" aria-labelledby="detail-subject" class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#dfe3e9] bg-white shadow-2xl">
-          <header class="flex items-start justify-between gap-4 border-b border-[#e1e5eb] px-5 py-4 sm:px-7">
-            <div class="min-w-0">
-              <p class="text-xs font-semibold uppercase tracking-[0.12em] text-[#870000]">Detalle del mensaje</p>
-              <h2 id="detail-subject" class="mt-1 break-words text-xl font-bold text-[#252932]"></h2>
-            </div>
-            <button id="close-message" type="button" aria-label="Cerrar mensaje" class="grid size-9 shrink-0 place-items-center rounded-lg text-xl text-[#697386] hover:bg-[#f1f2f4]">&times;</button>
-          </header>
-          <div class="space-y-5 px-5 py-5 sm:px-7">
-            <div class="grid gap-1 text-sm">
-              <p><span class="font-semibold text-[#343b48]">De:</span> <span id="detail-sender" class="text-[#596273]"></span></p>
-              <p><span class="font-semibold text-[#343b48]">Fecha:</span> <span id="detail-date" class="text-[#596273]"></span></p>
-              <p><span class="font-semibold text-[#343b48]">Para:</span> <span id="detail-recipients" class="text-[#596273]"></span></p>
-            </div>
-            <div id="detail-body" class="whitespace-pre-wrap break-words rounded-xl bg-[#f7f8fa] p-4 text-sm leading-6 text-[#343b48]"></div>
-            <section>
-              <h3 class="text-xs font-bold uppercase tracking-[0.1em] text-[#697386]">Anexos</h3>
-              <ul id="detail-attachments" class="mt-2 space-y-2 text-sm text-[#343b48]"></ul>
-              <p id="no-attachments" class="mt-2 text-sm text-[#8a929e]">Este mensaje no tiene anexos.</p>
-            </section>
-          </div>
-        </section>
-      </div>
-
       <div id="compose-dialog" class="fixed inset-0 z-40 hidden items-center justify-center bg-[#20242c]/40 p-4" role="presentation">
         <section role="dialog" aria-modal="true" aria-labelledby="compose-title" class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#dfe3e9] bg-white shadow-2xl">
           <header class="flex items-start justify-between gap-4 border-b border-[#e1e5eb] px-5 py-4 sm:px-7">

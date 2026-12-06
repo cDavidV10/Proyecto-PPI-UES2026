@@ -10,3 +10,7 @@ mensajeria.get("/", (req, res) => {
 mensajeria.get(["/bandeja", "/inbox.html", "/salida"], requireAuth, (_req, res) => {
   return res.sendFile(process.cwd() + "/client/inbox.html");
 });
+
+mensajeria.get("/mensajes/:id", requireAuth, (_req, res) => {
+  return res.sendFile(process.cwd() + "/client/message.html");
+});
