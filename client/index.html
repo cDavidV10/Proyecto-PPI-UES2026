@@ -76,11 +76,11 @@
                 </svg>
               </div>
               <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#870000]">Acceso institucional</p>
-              <h2 class="mt-2 text-2xl font-bold tracking-[-0.03em] text-[#252932]">Iniciar sesión</h2>
+              <h2 id="login-title" class="mt-2 text-2xl font-bold tracking-[-0.03em] text-[#252932]">Iniciar sesión</h2>
               <p class="mt-2 text-sm leading-6 text-[#697386]">Ingresa con tu cuenta de la comunidad universitaria.</p>
             </div>
 
-            <form id="login-form" class="space-y-5" novalidate>
+            <form id="login-form" class="space-y-5">
               <div>
                 <label for="email" class="mb-2 block text-sm font-semibold text-[#343b48]">Correo institucional</label>
                 <input
@@ -123,15 +123,26 @@
               <p id="login-message" role="status" aria-live="polite" class="hidden rounded-lg border border-[#f3caca] bg-[#fff5f5] px-3.5 py-3 text-sm text-[#870000]"></p>
 
               <button
+                id="login-submit"
                 type="submit"
-                class="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#870000] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#700000] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#870000]/20 active:translate-y-px"
+                class="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#870000] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#700000] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#870000]/20 active:translate-y-px disabled:cursor-wait disabled:opacity-70"
               >
-                Iniciar sesión
+                <span id="login-submit-label">Iniciar sesión</span>
                 <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4">
                   <path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
               </button>
             </form>
+
+            <div id="session-panel" class="hidden rounded-xl border border-[#e1e5eb] bg-[#fafbfc] p-5">
+              <p class="text-xs font-semibold uppercase tracking-[0.12em] text-[#870000]">Sesión activa</p>
+              <p class="mt-2 text-lg font-bold text-[#252932]" id="session-user-name"></p>
+              <p class="mt-1 text-sm text-[#697386]" id="session-user-email"></p>
+              <p class="mt-2 inline-flex rounded-full bg-[#fff0f0] px-3 py-1 text-xs font-semibold text-[#870000]" id="session-user-role"></p>
+              <button id="logout-button" type="button" class="mt-5 h-11 w-full rounded-lg border border-[#d6dbe3] bg-white px-4 text-sm font-semibold text-[#343b48] transition hover:border-[#870000] hover:text-[#870000] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#870000]/10">
+                Cerrar sesión
+              </button>
+            </div>
 
             <div class="my-6 flex items-center gap-3">
               <span class="h-px flex-1 bg-[#e8ebef]"></span>

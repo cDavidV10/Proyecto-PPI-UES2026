@@ -11,3 +11,12 @@ export const databaseConfig = {
   max: Number(process.env.DB_POOL_MAX ?? 10),
   connectionTimeoutMillis: Number(process.env.DB_CONNECTION_TIMEOUT_MS ?? 5000),
 };
+
+export const authConfig = {
+  sessionSecret: process.env.AUTH_SESSION_SECRET ?? "",
+  sessionDurationSeconds: Number(process.env.AUTH_SESSION_DURATION_SECONDS ?? 28800),
+  cookieName: "ues_mensajeria_session",
+  cookieSecure: process.env.AUTH_COOKIE_SECURE === undefined
+    ? process.env.APP_ENTORNO?.toUpperCase() !== "DESARROLLO"
+    : process.env.AUTH_COOKIE_SECURE.toLowerCase() === "true",
+};
