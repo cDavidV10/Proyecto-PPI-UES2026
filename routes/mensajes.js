@@ -230,6 +230,19 @@ mensajes.post("/enviar", async (req, res) => {
     );
 
     await client.query("COMMIT");
+    try {
+      const notification = {
+        id_mensaje: message.id_mensaje,
+        asunto: subjectResult.value,
+        fecha_envio: message.fecha_envio,
+        remitente: req.authenticatedUser.name,
+      };
+      for (const recipientId of recipientIds) {
+        req.app.locals.io?.to(`user:${recipientId}`).emit("mensaje:nuevo", notification);
+      }
+    } catch (error) {
+      console.error("No se pudo publicar el evento de mensaje nuevo:", error.name ?? "Error");
+    }
     return res.status(201).json({
       id_mensaje: message.id_mensaje,
       asunto: subjectResult.value,

@@ -37,7 +37,7 @@ export function issueSessionCookie(res, user) {
   });
 }
 
-export function readSession(req) {
+export function readSessionInfo(req) {
   const prefix = `${authConfig.cookieName}=`;
   const cookie = (req.headers.cookie ?? "")
     .split(";")
@@ -63,10 +63,14 @@ export function readSession(req) {
     if (!result.success || result.data.expiresAt <= Math.floor(Date.now() / 1000)) {
       return null;
     }
-    return result.data.user;
+    return result.data;
   } catch {
     return null;
   }
+}
+
+export function readSession(req) {
+  return readSessionInfo(req)?.user ?? null;
 }
 
 export function clearSessionCookie(res) {

@@ -93,12 +93,10 @@ if (notificationButton && notificationPanel) {
     if (event.key === "Escape" && !notificationPanel.classList.contains("hidden")) closeNotifications();
   });
   window.addEventListener("notifications-updated", () => loadNotifications({ quiet: true }));
+  window.addEventListener("realtime-connected", () => loadNotifications({ quiet: true }));
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") loadNotifications({ quiet: true });
   });
-  window.setInterval(() => {
-    if (document.visibilityState === "visible") loadNotifications({ quiet: true });
-  }, 30000);
 
   loadNotifications({ quiet: true });
 }

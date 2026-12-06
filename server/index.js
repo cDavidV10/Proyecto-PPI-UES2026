@@ -1,13 +1,53 @@
 import express, { json, static as static_ } from "express";
+import { createServer } from "node:http";
+import { Server } from "socket.io";
 import { PORT } from "./config.js";
 import { pool } from "./database.js";
+import { readSessionInfo } from "./session.js";
 import { auth } from "../routes/auth.js";
 import { mensajes } from "../routes/mensajes.js";
 import { mensajeria } from "../routes/mensajeria.js";
 import { notificaciones } from "../routes/notificaciones.js";
 
 const app = express();
+const httpServer = createServer(app);
+const io = new Server(httpServer);
 app.locals.db = pool;
+app.locals.io = io;
+
+io.use(async (socket, next) => {
+  const session = readSessionInfo(socket.request);
+  if (!session) {
+    next(new Error("unauthorized"));
+    return;
+  }
+
+  try {
+    const result = await pool.query(
+      "SELECT 1 FROM public.usuarios WHERE id_usuario = $1 AND activo = TRUE",
+      [session.user.id],
+    );
+    if (result.rowCount !== 1) {
+      next(new Error("unauthorized"));
+      return;
+    }
+
+    socket.data.userId = session.user.id;
+    socket.data.sessionExpiresAt = session.expiresAt;
+    next();
+  } catch {
+    next(new Error("unavailable"));
+  }
+});
+
+io.on("connection", (socket) => {
+  socket.join(`user:${socket.data.userId}`);
+
+  const remainingSessionMs = socket.data.sessionExpiresAt * 1000 - Date.now();
+  const sessionTimer = setTimeout(() => socket.disconnect(true), Math.max(0, remainingSessionMs));
+  sessionTimer.unref?.();
+  socket.once("disconnect", () => clearTimeout(sessionTimer));
+});
 
 app.use(json({ limit: "48kb" }));
 app.use(express.urlencoded({ extended: true }));
@@ -17,6 +57,6 @@ app.use("/api/v1/mensajes", mensajes);
 app.use("/api/v1/notificaciones", notificaciones);
 app.use(static_(process.cwd() + "/client"));
 
-app.listen(PORT, () => {
+httpServer.listen(PORT, () => {
   console.log(`Server running in port ${PORT}`);
 });

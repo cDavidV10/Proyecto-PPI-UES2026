@@ -669,13 +669,26 @@ document.querySelectorAll("[data-coming-soon]").forEach((button) => {
   button.addEventListener("click", () => showToast(button.dataset.comingSoon));
 });
 
+window.addEventListener("mensaje-nuevo", (event) => {
+  if (currentMailbox !== "entrada") return;
+  const sender = event.detail?.remitente ?? "un usuario";
+  showToast(`Nuevo mensaje de ${sender}.`);
+  loadInbox(1, { quiet: true });
+});
+
+window.addEventListener("realtime-connected", () => {
+  if (currentMailbox === "entrada") loadInbox(1, { quiet: true });
+});
+
 logoutButton.addEventListener("click", async () => {
   logoutButton.disabled = true;
+  window.mensajeriaSocket?.disconnect();
   try {
     const response = await fetch("/api/v1/auth/logout", { method: "POST", credentials: "same-origin" });
     if (!response.ok) throw new Error("No se pudo cerrar la sesión.");
     window.location.assign("/");
   } catch (error) {
+    window.mensajeriaSocket?.connect();
     showToast(error.message ?? "No se pudo cerrar la sesión.");
   } finally {
     logoutButton.disabled = false;
@@ -713,6 +726,5 @@ loadCurrentUser().then((authenticated) => {
       loadInbox(currentPage, { quiet: true });
     }
   };
-  window.setInterval(refreshIfVisible, 30000);
   document.addEventListener("visibilitychange", refreshIfVisible);
 });

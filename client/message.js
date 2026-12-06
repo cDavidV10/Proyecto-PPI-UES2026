@@ -237,11 +237,13 @@ deleteButton.addEventListener("click", async () => {
 });
 
 document.querySelector("#logout-button").addEventListener("click", async () => {
+  window.mensajeriaSocket?.disconnect();
   try {
     const response = await fetch("/api/v1/auth/logout", { method: "POST", credentials: "same-origin" });
     if (!response.ok) throw new Error("No se pudo cerrar la sesión.");
     window.location.assign("/");
   } catch (error) {
+    window.mensajeriaSocket?.connect();
     showToast(error.message ?? "No se pudo cerrar la sesión.");
   }
 });
