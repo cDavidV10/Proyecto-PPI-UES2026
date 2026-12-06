@@ -77,3 +77,11 @@ export function clearSessionCookie(res) {
     path: "/",
   });
 }
+
+export function requireAuth(req, res, next) {
+  const user = readSession(req);
+  if (!user) return res.redirect(303, "/");
+  req.authenticatedUser = user;
+  res.setHeader("Cache-Control", "no-store");
+  return next();
+}

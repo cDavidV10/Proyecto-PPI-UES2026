@@ -9,9 +9,9 @@ app.locals.db = pool;
 
 app.use(json({ limit: "16kb" }));
 app.use(express.urlencoded({ extended: true }));
-app.use(static_(process.cwd() + "/client"));
 app.use("/", mensajeria);
 app.use("/api/v1/auth", auth);
+app.use(static_(process.cwd() + "/client"));
 
 app.listen(PORT, () => {
   console.log(`Server running in port ${PORT}`);

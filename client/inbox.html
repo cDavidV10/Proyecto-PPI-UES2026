@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Bandeja de entrada · Mensajería UES</title>
+    <link rel="stylesheet" href="/tailwind.css" />
+    <script src="/inbox.js" defer></script>
+  </head>
+  <body class="min-h-screen bg-[#f7f8fa] font-sans text-[#252932] antialiased">
+    <div class="flex min-h-screen flex-col">
+      <header class="sticky top-0 z-20 border-b border-[#e1e5eb] bg-white">
+        <div class="flex h-[72px] items-center gap-4 px-4 sm:px-6">
+          <a href="/bandeja" class="flex shrink-0 items-center gap-3" aria-label="Mensajería UES, bandeja de entrada">
+            <span class="grid size-10 place-items-center rounded-xl bg-[#343b48] text-white">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5">
+                <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" stroke="currentColor" stroke-width="1.8" />
+                <path d="m5 7 7 5.5L19 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <span>
+              <span class="block text-[16px] font-bold leading-5 tracking-[-0.02em]">Mensajería UES</span>
+              <span class="hidden text-[11px] leading-4 text-[#697386] sm:block">Sistema de Mensajería Interna</span>
+            </span>
+          </a>
+
+          <label class="relative ml-auto hidden w-full max-w-[340px] md:block">
+            <span class="sr-only">Buscar en el sistema</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#87909e]">
+              <circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.7" />
+              <path d="m16 16 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+            </svg>
+            <input id="global-search" type="search" placeholder="Buscar en el sistema" class="h-10 w-full rounded-xl border border-[#e1e5eb] bg-[#f7f8fa] pl-10 pr-3 text-sm outline-none transition placeholder:text-[#778092] focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10" />
+          </label>
+
+          <button type="button" data-coming-soon="Las notificaciones estarán disponibles próximamente." aria-label="Notificaciones" class="grid size-10 shrink-0 place-items-center rounded-full bg-[#f1f3f6] text-[#606a79] transition hover:bg-[#fff0f0] hover:text-[#870000]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5">
+              <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 12h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <div class="flex shrink-0 items-center gap-2.5">
+            <span id="user-avatar" class="grid size-10 place-items-center rounded-full bg-[#e9ecf0] text-sm font-bold text-[#343b48]">U</span>
+            <span class="hidden min-w-0 sm:block">
+              <span id="user-name" class="block max-w-36 truncate text-xs font-semibold text-[#343b48]">Usuario</span>
+              <span id="user-role" class="block text-[11px] text-[#778092]">Comunidad</span>
+            </span>
+          </div>
+        </div>
+
+        <nav aria-label="Navegación móvil" class="flex gap-1 overflow-x-auto border-t border-[#eef0f3] px-3 py-2 md:hidden">
+          <a href="/bandeja" class="shrink-0 rounded-lg bg-[#fff0f0] px-3 py-2 text-xs font-semibold text-[#870000]">Entrada</a>
+          <button type="button" data-coming-soon="La bandeja de salida estará disponible próximamente." class="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">Salida</button>
+          <button type="button" data-coming-soon="La redacción de mensajes estará disponible próximamente." class="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">Redactar</button>
+          <button type="button" data-coming-soon="La búsqueda estará disponible próximamente." class="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">Búsqueda</button>
+          <button type="button" data-coming-soon="Contactos estarán disponibles próximamente." class="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">Contactos</button>
+          <button type="button" data-coming-soon="Grupos estarán disponibles próximamente." class="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">Grupos</button>
+        </nav>
+      </header>
+
+      <div class="flex flex-1">
+        <aside class="hidden w-[226px] shrink-0 flex-col border-r border-[#dce1e8] bg-white px-3 py-6 md:flex">
+          <p class="px-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#697386]">Menú principal</p>
+          <nav aria-label="Menú principal" class="mt-4 space-y-1">
+            <a href="/bandeja" aria-current="page" class="relative flex h-11 items-center gap-3 rounded-r-xl bg-[#fff0f0] px-4 text-sm font-semibold text-[#870000] before:absolute before:inset-y-1 before:left-0 before:w-1 before:rounded-full before:bg-[#e35b63]">
+              <span class="size-1.5 rounded-full bg-[#870000]"></span>Entrada
+            </a>
+            <button type="button" data-coming-soon="La bandeja de salida estará disponible próximamente." class="flex h-11 w-full items-center gap-3 rounded-xl px-4 text-left text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]"><span class="size-1.5 rounded-full bg-[#bdc4ce]"></span>Salida</button>
+            <button type="button" data-coming-soon="La redacción de mensajes estará disponible próximamente." class="flex h-11 w-full items-center gap-3 rounded-xl px-4 text-left text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]"><span class="size-1.5 rounded-full bg-[#bdc4ce]"></span>Redactar</button>
+            <button type="button" data-coming-soon="La búsqueda estará disponible próximamente." class="flex h-11 w-full items-center gap-3 rounded-xl px-4 text-left text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]"><span class="size-1.5 rounded-full bg-[#bdc4ce]"></span>Búsqueda</button>
+            <button type="button" data-coming-soon="Contactos estarán disponibles próximamente." class="flex h-11 w-full items-center gap-3 rounded-xl px-4 text-left text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]"><span class="size-1.5 rounded-full bg-[#bdc4ce]"></span>Contactos</button>
+            <button type="button" data-coming-soon="Grupos estarán disponibles próximamente." class="flex h-11 w-full items-center gap-3 rounded-xl px-4 text-left text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]"><span class="size-1.5 rounded-full bg-[#bdc4ce]"></span>Grupos</button>
+          </nav>
+
+          <div class="mt-auto border-t border-[#e1e5eb] pt-5">
+            <p class="px-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#697386]">Cuenta</p>
+            <button type="button" data-coming-soon="El perfil estará disponible próximamente." class="mt-3 flex h-10 w-full items-center rounded-xl px-2.5 text-left text-sm text-[#697386] transition hover:bg-[#f7f8fa]">Mi perfil</button>
+            <button id="logout-button" type="button" class="mt-1 flex h-10 w-full items-center rounded-xl px-2.5 text-left text-sm text-[#697386] transition hover:bg-[#fff0f0] hover:text-[#870000]">Cerrar sesión</button>
+          </div>
+        </aside>
+
+        <main class="min-w-0 flex-1 px-4 py-7 sm:px-6 lg:px-7 lg:py-8">
+          <div class="mx-auto max-w-[1280px]">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <h1 class="text-[27px] font-bold leading-8 tracking-[-0.03em] text-[#252932] sm:text-[30px]">Bandeja de entrada</h1>
+                <p class="mt-1 text-sm text-[#697386]">Consulta y organiza los mensajes recibidos.</p>
+              </div>
+              <button type="button" data-coming-soon="La redacción de mensajes estará disponible próximamente." class="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#870000] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#700000] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#870000]/20">
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+                Nuevo mensaje
+              </button>
+            </div>
+
+            <section aria-label="Resumen de mensajes" class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <article class="rounded-2xl border border-[#dfe3e9] bg-white px-4 py-3.5 sm:max-w-[200px]">
+                <p class="text-xs text-[#697386]">Mensajes recibidos</p>
+                <p class="mt-1 text-[25px] font-bold leading-7 text-[#252932]" id="total-messages">5</p>
+              </article>
+              <article class="rounded-2xl border border-[#dfe3e9] bg-white px-4 py-3.5 sm:max-w-[200px]">
+                <p class="text-xs text-[#697386]">Sin leer</p>
+                <p class="mt-1 text-[25px] font-bold leading-7 text-[#252932]" id="unread-count">2</p>
+              </article>
+              <article class="rounded-2xl border border-[#dfe3e9] bg-white px-4 py-3.5 sm:max-w-[200px]">
+                <p class="text-xs text-[#697386]">Con anexos</p>
+                <p class="mt-1 text-[25px] font-bold leading-7 text-[#252932]" id="attachment-count">3</p>
+              </article>
+            </section>
+
+            <section aria-label="Mensajes recibidos" class="mt-4 rounded-2xl border border-[#dfe3e9] bg-white p-4 sm:p-5">
+              <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div class="inline-flex w-fit items-center rounded-xl bg-[#f1f2f4] p-1" role="tablist" aria-label="Buzones">
+                  <button type="button" role="tab" aria-selected="true" class="rounded-lg bg-white px-4 py-2 text-xs font-semibold text-[#343b48] shadow-sm">Entrada&nbsp; (5)</button>
+                  <button type="button" role="tab" aria-selected="false" data-coming-soon="La bandeja de salida estará disponible próximamente." class="rounded-lg px-4 py-2 text-xs text-[#697386] transition hover:text-[#343b48]">Salida</button>
+                </div>
+                <label class="relative block w-full lg:max-w-[390px]">
+                  <span class="sr-only">Buscar en los mensajes</span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#87909e]"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.7" /><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
+                  <input id="message-search" type="search" placeholder="Buscar en mensajes" class="h-10 w-full rounded-lg border border-[#d6dbe3] bg-white pl-10 pr-3 text-sm outline-none transition placeholder:text-[#778092] focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10" />
+                </label>
+              </div>
+
+              <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <p id="results-count" class="text-xs text-[#697386]">Mostrando los mensajes más recientes</p>
+                <div class="relative">
+                  <button id="filter-toggle" type="button" aria-expanded="false" aria-controls="filter-menu" class="inline-flex h-9 items-center gap-2 rounded-lg border border-[#dfe3e9] bg-[#f7f8fa] px-3 text-xs font-semibold text-[#343b48] transition hover:bg-[#eef0f3]">
+                    Filtros
+                    <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" class="size-3.5"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                  </button>
+                  <div id="filter-menu" class="absolute right-0 top-11 z-10 hidden w-52 rounded-xl border border-[#dfe3e9] bg-white p-3 shadow-lg">
+                    <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-xs text-[#343b48] hover:bg-[#f7f8fa]"><input id="unread-filter" type="checkbox" class="size-4 accent-[#870000]" />Solo sin leer</label>
+                    <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-xs text-[#343b48] hover:bg-[#f7f8fa]"><input id="attachment-filter" type="checkbox" class="size-4 accent-[#870000]" />Con anexos</label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-3 overflow-x-auto">
+                <table class="w-full min-w-[700px] border-collapse text-left">
+                  <thead>
+                    <tr class="bg-[#f1f2f4] text-[10px] font-bold uppercase tracking-[0.04em] text-[#697386]">
+                      <th scope="col" class="rounded-l-lg px-4 py-3">Remitente</th>
+                      <th scope="col" class="px-4 py-3">Asunto</th>
+                      <th scope="col" class="px-4 py-3">Fecha</th>
+                      <th scope="col" class="px-4 py-3">Estado</th>
+                      <th scope="col" class="rounded-r-lg px-4 py-3 text-right">Anexos</th>
+                    </tr>
+                  </thead>
+                  <tbody id="message-list" class="divide-y divide-[#e1e5eb] text-sm">
+                    <tr data-message-row data-read="false" data-attachments="true" data-search="biblioteca central disponibilidad de préstamo">
+                      <td class="px-4 py-3.5"><div class="flex items-center gap-3"><span class="grid size-9 shrink-0 place-items-center rounded-full bg-[#e7e9ed] text-[10px] font-bold text-[#4b5563]">BC</span><span class="whitespace-nowrap font-semibold text-[#343b48]">Biblioteca Central</span></div></td>
+                      <td class="px-4 py-3.5"><span class="font-semibold text-[#252932]">Disponibilidad de préstamo</span><span class="mt-1 block w-fit rounded-full bg-[#f1f2f4] px-2.5 py-0.5 text-[10px] font-semibold text-[#596273]">PDF</span></td>
+                      <td class="whitespace-nowrap px-4 py-3.5 text-xs text-[#697386]">Hoy, 10:42</td>
+                      <td class="px-4 py-3.5"><span class="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-[#343b48]"><span class="size-2 rounded-full bg-[#565d68]"></span>No leído</span></td>
+                      <td class="px-4 py-3.5 text-right text-xs text-[#697386]">1 archivo</td>
+                    </tr>
+                    <tr data-message-row data-read="false" data-attachments="false" data-search="ana martínez reunión del proyecto">
+                      <td class="px-4 py-3.5"><div class="flex items-center gap-3"><span class="grid size-9 shrink-0 place-items-center rounded-full bg-[#e7e9ed] text-[10px] font-bold text-[#4b5563]">AM</span><span class="whitespace-nowrap font-semibold text-[#343b48]">Ana Martínez</span></div></td>
+                      <td class="px-4 py-3.5"><span class="font-semibold text-[#252932]">Reunión del proyecto</span></td>
+                      <td class="whitespace-nowrap px-4 py-3.5 text-xs text-[#697386]">Hoy, 09:15</td>
+                      <td class="px-4 py-3.5"><span class="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-[#343b48]"><span class="size-2 rounded-full bg-[#565d68]"></span>No leído</span></td>
+                      <td class="px-4 py-3.5 text-right text-xs text-[#697386]">—</td>
+                    </tr>
+                    <tr data-message-row data-read="true" data-attachments="true" data-search="colecturía comprobante de pago recibido">
+                      <td class="px-4 py-3.5"><div class="flex items-center gap-3"><span class="grid size-9 shrink-0 place-items-center rounded-full bg-[#eef0f2] text-[10px] font-bold text-[#687181]">CO</span><span class="whitespace-nowrap text-[#343b48]">Colecturía</span></div></td>
+                      <td class="px-4 py-3.5"><span class="text-[#343b48]">Comprobante de pago recibido</span><span class="mt-1 block w-fit rounded-full bg-[#f1f2f4] px-2.5 py-0.5 text-[10px] font-semibold text-[#596273]">PDF</span></td>
+                      <td class="whitespace-nowrap px-4 py-3.5 text-xs text-[#697386]">Ayer, 16:28</td>
+                      <td class="px-4 py-3.5"><span class="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-[#697386]"><span class="size-2 rounded-full bg-[#c2c7cf]"></span>Leído</span></td>
+                      <td class="px-4 py-3.5 text-right text-xs text-[#697386]">1 archivo</td>
+                    </tr>
+                    <tr data-message-row data-read="true" data-attachments="false" data-search="carlos barrera actualización del equipo">
+                      <td class="px-4 py-3.5"><div class="flex items-center gap-3"><span class="grid size-9 shrink-0 place-items-center rounded-full bg-[#eef0f2] text-[10px] font-bold text-[#687181]">CB</span><span class="whitespace-nowrap text-[#343b48]">Carlos Barrera</span></div></td>
+                      <td class="px-4 py-3.5"><span class="text-[#343b48]">Actualización del equipo</span></td>
+                      <td class="whitespace-nowrap px-4 py-3.5 text-xs text-[#697386]">Ayer, 11:02</td>
+                      <td class="px-4 py-3.5"><span class="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-[#697386]"><span class="size-2 rounded-full bg-[#c2c7cf]"></span>Leído</span></td>
+                      <td class="px-4 py-3.5 text-right text-xs text-[#697386]">—</td>
+                    </tr>
+                    <tr data-message-row data-read="true" data-attachments="true" data-search="génesis cañas material para la exposición">
+                      <td class="px-4 py-3.5"><div class="flex items-center gap-3"><span class="grid size-9 shrink-0 place-items-center rounded-full bg-[#eef0f2] text-[10px] font-bold text-[#687181]">GC</span><span class="whitespace-nowrap text-[#343b48]">Génesis Cañas</span></div></td>
+                      <td class="px-4 py-3.5"><span class="text-[#343b48]">Material para la exposición</span><span class="mt-1 block w-fit rounded-full bg-[#f1f2f4] px-2.5 py-0.5 text-[10px] font-semibold text-[#596273]">PDF</span></td>
+                      <td class="whitespace-nowrap px-4 py-3.5 text-xs text-[#697386]">24 nov.</td>
+                      <td class="px-4 py-3.5"><span class="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-[#697386]"><span class="size-2 rounded-full bg-[#c2c7cf]"></span>Leído</span></td>
+                      <td class="px-4 py-3.5 text-right text-xs text-[#697386]">1 archivo</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div id="empty-state" class="hidden px-4 py-12 text-center">
+                  <p class="text-sm font-semibold text-[#343b48]">No encontramos mensajes</p>
+                  <p class="mt-1 text-xs text-[#697386]">Prueba con otra búsqueda o cambia los filtros.</p>
+                </div>
+              </div>
+
+              <div class="mt-3 flex flex-col gap-3 border-t border-[#e1e5eb] pt-3 text-xs text-[#697386] sm:flex-row sm:items-center sm:justify-between">
+                <span id="pagination-summary">1–5 de 5 mensajes</span>
+                <div class="flex items-center justify-end gap-3 font-semibold text-[#343b48]" aria-label="Paginación">
+                  <button type="button" disabled aria-label="Página anterior" class="cursor-not-allowed text-[#bdc4ce]">‹</button>
+                  <span class="grid size-7 place-items-center rounded-lg bg-[#f1f2f4]">1</span>
+                  <button type="button" data-coming-soon="No hay más páginas en esta bandeja." aria-label="Página siguiente" class="transition hover:text-[#870000]">›</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
+
+      <div id="toast" role="status" aria-live="polite" class="pointer-events-none fixed bottom-5 left-1/2 z-30 hidden -translate-x-1/2 rounded-xl bg-[#343b48] px-4 py-3 text-sm font-medium text-white shadow-lg"></div>
+    </div>
+  </body>
+</html>
