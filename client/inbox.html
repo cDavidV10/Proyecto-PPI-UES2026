@@ -228,6 +228,19 @@
               <p class="mt-1 text-right text-[11px] text-[#778092]"><span id="body-character-count">0</span> / 10000</p>
             </div>
 
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="compose-attachments" class="inline-flex h-9 items-center gap-2 rounded-lg border border-[#dfe3e9] px-3 text-xs font-semibold text-[#343b48] transition hover:bg-[#f7f8fa]">
+                  <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4"><path d="m7.2 10.4 4.95-4.95a2.48 2.48 0 0 1 3.5 3.5l-6.72 6.72a4.1 4.1 0 0 1-5.8-5.8l6.72-6.72" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                  Adjuntar archivos
+                </label>
+                <input id="compose-attachments" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.csv,.docx,.xlsx,.pptx" class="sr-only" />
+                <p class="text-[11px] text-[#778092]">Hasta 5 archivos, 10 MB cada uno</p>
+              </div>
+              <ul id="compose-attachment-list" class="mt-2 hidden space-y-2" aria-label="Archivos adjuntos seleccionados"></ul>
+              <p class="mt-1 text-[10px] leading-4 text-[#87909e]">PDF, imágenes, texto, CSV, Word, Excel y PowerPoint.</p>
+            </div>
+
             <p id="compose-error" role="alert" class="hidden rounded-xl border border-[#ffc5c5] bg-[#fff5f5] px-3 py-2.5 text-sm text-[#a40000]"></p>
             <footer class="flex flex-col-reverse gap-2 border-t border-[#e1e5eb] pt-4 sm:flex-row sm:justify-end">
               <button id="cancel-compose" type="button" class="h-10 rounded-xl border border-[#dfe3e9] px-4 text-sm font-semibold text-[#596273] transition hover:bg-[#f7f8fa]">Cancelar</button>

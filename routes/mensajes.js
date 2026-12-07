@@ -1,6 +1,7 @@
-import { Router } from "express";
-import { realpath, stat } from "node:fs/promises";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import express, { Router } from "express";
+import { randomUUID } from "node:crypto";
+import { mkdir, open, realpath, stat, unlink } from "node:fs/promises";
+import { basename, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import { pool } from "../server/database.js";
 import { requireApiAuth } from "../server/session.js";
@@ -20,6 +21,160 @@ const mailboxSchema = z.enum(["entrada", "salida"]);
 const recipientQuerySchema = z.object({ q: z.string().trim().min(2).max(100) }).strict();
 const recipientEmailSchema = z.string().trim().email().max(180).transform((email) => email.toLowerCase());
 const groupIdSchema = z.string().regex(/^[1-9]\d{0,18}$/);
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const MAX_ATTACHMENT_COUNT = 5;
+const MAX_MULTIPART_BYTES = 55 * 1024 * 1024;
+
+class MultipartError extends Error {
+  constructor(message, status = 422) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function receiveMultipart(req, res, next) {
+  express.raw({ type: "multipart/form-data", limit: MAX_MULTIPART_BYTES })(req, res, (error) => {
+    if (!error) return next();
+    const tooLarge = error.status === 413 || error.type === "entity.too.large";
+    return res.status(tooLarge ? 413 : 400).json({
+      message: tooLarge ? "El total de archivos no puede superar 50 MB." : "No se pudo leer el formulario de archivos.",
+    });
+  });
+}
+
+function parseMultipartBody(buffer, contentType) {
+  const boundaryMatch = /boundary=(?:"([^\"]+)"|([^;\s]+))/i.exec(contentType ?? "");
+  const boundary = boundaryMatch?.[1] ?? boundaryMatch?.[2];
+  if (!boundary || boundary.length > 70 || !/^[0-9A-Za-z'()+_,\-./:=?]+$/.test(boundary)) {
+    throw new MultipartError("El formulario de archivos no es válido.", 400);
+  }
+
+  const marker = Buffer.from(`--${boundary}`);
+  const separator = Buffer.from(`\r\n--${boundary}`);
+  if (!buffer.subarray(0, marker.length).equals(marker)) {
+    throw new MultipartError("El formulario de archivos no es válido.", 400);
+  }
+
+  let cursor = marker.length;
+  let message;
+  const attachments = [];
+  let partCount = 0;
+  while (cursor <= buffer.length) {
+    if (buffer.subarray(cursor, cursor + 2).toString() === "--") {
+      cursor += 2;
+      if (buffer.subarray(cursor).toString() !== "" && buffer.subarray(cursor).toString() !== "\r\n") {
+        throw new MultipartError("El formulario de archivos no es válido.", 400);
+      }
+      break;
+    }
+    if (buffer.subarray(cursor, cursor + 2).toString() !== "\r\n") {
+      throw new MultipartError("El formulario de archivos no es válido.", 400);
+    }
+    cursor += 2;
+    const headerEnd = buffer.indexOf(Buffer.from("\r\n\r\n"), cursor);
+    if (headerEnd < 0 || headerEnd - cursor > 8192) {
+      throw new MultipartError("Las cabeceras de un archivo no son válidas.", 400);
+    }
+    const headers = buffer.subarray(cursor, headerEnd).toString("latin1");
+    const disposition = headers.split("\r\n").find((line) => /^content-disposition:/i.test(line));
+    const nameMatch = /(?:^|;)\s*name="([^\"]*)"/i.exec(disposition ?? "");
+    const filenameMatch = /(?:^|;)\s*filename="((?:\\.|[^\"])*)"/i.exec(disposition ?? "");
+    if (!/^content-disposition:\s*form-data/i.test(disposition ?? "") || !nameMatch) {
+      throw new MultipartError("El formulario de archivos no es válido.", 400);
+    }
+    const fieldName = nameMatch[1];
+    const dataStart = headerEnd + 4;
+    const partEnd = buffer.indexOf(separator, dataStart);
+    if (partEnd < 0) throw new MultipartError("El formulario de archivos está incompleto.", 400);
+    const data = buffer.subarray(dataStart, partEnd);
+    cursor = partEnd + separator.length;
+    partCount += 1;
+    if (partCount > MAX_ATTACHMENT_COUNT + 1) {
+      throw new MultipartError(`Puedes adjuntar hasta ${MAX_ATTACHMENT_COUNT} archivos.`);
+    }
+
+    if (filenameMatch) {
+      if (fieldName !== "attachments") throw new MultipartError("El formulario contiene un archivo inesperado.", 400);
+      const headerName = filenameMatch[1].replace(/\\([\\"])/g, "$1");
+      let encodedName = headerName;
+      try {
+        encodedName = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.from(headerName, "latin1"));
+      } catch {
+        // Keep the header text if a client sent a legacy single-byte filename.
+      }
+      attachments.push({
+        originalName: encodedName,
+        data,
+      });
+    } else {
+      if (fieldName !== "message" || message !== undefined || data.length > 64 * 1024) {
+        throw new MultipartError("El formulario del mensaje no es válido.", 400);
+      }
+      message = data.toString("utf8");
+    }
+  }
+
+  if (message === undefined) throw new MultipartError("No se recibieron los datos del mensaje.", 400);
+  let fields;
+  try {
+    fields = JSON.parse(message);
+  } catch {
+    throw new MultipartError("Los datos del mensaje no tienen un formato válido.", 400);
+  }
+  return { fields, attachments };
+}
+
+function safeAttachmentName(value) {
+  const name = basename(String(value ?? "").replace(/\\/g, "/"))
+    .replace(/[\u0000-\u001f\u007f]/g, "_")
+    .trim();
+  if (!name || [...name].length > 255) throw new MultipartError("El nombre de un archivo no es válido.");
+  return name;
+}
+
+function hasValidFileSignature(extension, data) {
+  const startsWith = (...bytes) => data.length >= bytes.length && data.subarray(0, bytes.length).equals(Buffer.from(bytes));
+  if (extension === ".pdf") return data.subarray(0, 5).toString() === "%PDF-";
+  if (extension === ".png") return startsWith(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+  if (extension === ".jpg" || extension === ".jpeg") return startsWith(0xff, 0xd8, 0xff);
+  if (extension === ".gif") return data.subarray(0, 6).toString() === "GIF87a" || data.subarray(0, 6).toString() === "GIF89a";
+  if (extension === ".webp") return data.subarray(0, 4).toString() === "RIFF" && data.subarray(8, 12).toString() === "WEBP";
+  if ([".docx", ".xlsx", ".pptx"].includes(extension)) {
+    if (!startsWith(0x50, 0x4b, 0x03, 0x04) || !data.includes(Buffer.from("[Content_Types].xml"))) return false;
+    const content = data.toString("latin1");
+    const packageEntry = extension === ".docx" ? "word/document.xml"
+      : extension === ".xlsx" ? "xl/workbook.xml" : "ppt/presentation.xml";
+    return content.includes(packageEntry);
+  }
+  if (extension === ".txt" || extension === ".csv") {
+    if (data.includes(0)) return false;
+    try {
+      new TextDecoder("utf-8", { fatal: true }).decode(data);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+function validateAttachments(files) {
+  if (files.length > MAX_ATTACHMENT_COUNT) {
+    throw new MultipartError(`Puedes adjuntar hasta ${MAX_ATTACHMENT_COUNT} archivos.`);
+  }
+  return files.map((file) => {
+    const nombreOriginal = safeAttachmentName(file.originalName);
+    const extension = extname(nombreOriginal).toLowerCase();
+    if (file.data.length < 1) throw new MultipartError(`El archivo “${nombreOriginal}” está vacío.`);
+    if (file.data.length > MAX_ATTACHMENT_BYTES) {
+      throw new MultipartError(`Cada archivo puede pesar hasta 10 MB. “${nombreOriginal}” excede el límite.`, 413);
+    }
+    if (!extension || !hasValidFileSignature(extension, file.data)) {
+      throw new MultipartError(`El archivo “${nombreOriginal}” tiene una extensión no admitida o un contenido que no coincide.`);
+    }
+    return { nombreOriginal, extension, size: file.data.length, data: file.data };
+  });
+}
 const sendMessageSchema = z.object({
   to: z.array(recipientEmailSchema).max(50).default([]),
   cc: z.array(recipientEmailSchema).max(50).default([]),
@@ -131,8 +286,25 @@ mensajes.get("/destinatarios", async (req, res) => {
   }
 });
 
-mensajes.post("/enviar", async (req, res) => {
-  const parsed = sendMessageSchema.safeParse(req.body);
+mensajes.post("/enviar", receiveMultipart, async (req, res) => {
+  let submittedFields = req.body;
+  let uploadedFiles = [];
+  if (Buffer.isBuffer(req.body)) {
+    try {
+      ({ fields: submittedFields, attachments: uploadedFiles } = parseMultipartBody(req.body, req.headers["content-type"]));
+    } catch (error) {
+      return res.status(error.status ?? 400).json({ message: error.message ?? "El formulario de archivos no es válido." });
+    }
+  }
+
+  let attachments;
+  try {
+    attachments = validateAttachments(uploadedFiles);
+  } catch (error) {
+    return res.status(error.status ?? 422).json({ message: error.message ?? "No se pudieron validar los archivos." });
+  }
+
+  const parsed = sendMessageSchema.safeParse(submittedFields);
   if (!parsed.success) {
     return res.status(422).json({ message: "Revisa destinatarios, asunto y contenido del mensaje." });
   }
@@ -143,7 +315,9 @@ mensajes.post("/enviar", async (req, res) => {
   const uniqueToGroups = [...new Set(toGroups)];
   const uniqueCcGroups = [...new Set(ccGroups)];
   const senderId = req.authenticatedUser.id;
+  const storedFilePaths = [];
   let client;
+  let transactionCommitted = false;
 
   try {
     client = await pool.connect();
@@ -208,6 +382,20 @@ mensajes.post("/enviar", async (req, res) => {
       return res.status(422).json({ message: "Los grupos seleccionados superan el límite de 50 destinatarios únicos." });
     }
 
+    if (attachments.length > 0) {
+      const extensionsResult = await client.query(
+        `SELECT lower(ltrim(extension, '.')) AS extension
+         FROM public.extensiones_prohibidas
+         WHERE activa = TRUE`,
+      );
+      const blockedExtensions = new Set(extensionsResult.rows.map((row) => row.extension));
+      const blocked = attachments.find((file) => blockedExtensions.has(file.extension.slice(1)));
+      if (blocked) {
+        await client.query("ROLLBACK");
+        return res.status(422).json({ message: `La extensión ${blocked.extension} está bloqueada por la institución.` });
+      }
+    }
+
     const emailList = recipients.map((recipient) => recipient.email);
     const recipientResult = await client.query(
       `SELECT id_usuario::text AS id_usuario,
@@ -259,6 +447,28 @@ mensajes.post("/enviar", async (req, res) => {
     );
     const message = messageResult.rows[0];
 
+    if (attachments.length > 0) {
+      const storageRoot = resolve(process.env.ATTACHMENTS_DIRECTORY?.trim() || "storage/attachments");
+      await mkdir(storageRoot, { recursive: true });
+      for (const file of attachments) {
+        const storageName = `${randomUUID()}${file.extension}`;
+        const storagePath = resolve(storageRoot, storageName);
+        const storageFile = await open(storagePath, "wx", 0o600);
+        storedFilePaths.push(storagePath);
+        try {
+          await storageFile.writeFile(file.data);
+        } finally {
+          await storageFile.close();
+        }
+        await client.query(
+          `INSERT INTO public.adjuntos
+             (id_mensaje, nombre_original, extension, tamano_bytes, ruta_almacenamiento, estado_seguridad)
+           VALUES ($1, $2, $3, $4, $5, 'APROBADO')`,
+          [message.id_mensaje, file.nombreOriginal, file.extension, file.size, storageName],
+        );
+      }
+    }
+
     const senderDeliveryResult = await client.query(
       `INSERT INTO public.entregas_mensaje
          (id_mensaje, id_buzon, rol_participante, estado_lectura, fecha_lectura)
@@ -285,10 +495,11 @@ mensajes.post("/enviar", async (req, res) => {
     await client.query(
       `INSERT INTO public.registros_auditoria (id_usuario, tipo_evento, resultado, detalle)
        VALUES ($1, 'ENVIO_MENSAJE', 'EXITO', $2)`,
-      [senderId, `id_mensaje=${message.id_mensaje}; destinatarios=${deliveryResult.rowCount}; terminos_enmascarados=${subjectResult.changed || bodyResult.changed}`],
+      [senderId, `id_mensaje=${message.id_mensaje}; destinatarios=${deliveryResult.rowCount}; adjuntos=${attachments.length}; terminos_enmascarados=${subjectResult.changed || bodyResult.changed}`],
     );
 
     await client.query("COMMIT");
+    transactionCommitted = true;
     try {
       const notification = {
         id_mensaje: message.id_mensaje,
@@ -307,10 +518,14 @@ mensajes.post("/enviar", async (req, res) => {
       asunto: subjectResult.value,
       fecha_envio: message.fecha_envio,
       destinatarios: deliveryResult.rowCount,
+      adjuntos: attachments.length,
       terminos_enmascarados: subjectResult.changed || bodyResult.changed,
     });
   } catch (error) {
     if (client) await client.query("ROLLBACK").catch(() => {});
+    if (!transactionCommitted) {
+      await Promise.all(storedFilePaths.map((path) => unlink(path).catch(() => {})));
+    }
     console.error("No se pudo enviar el mensaje:", error.code ?? error.name ?? "Error");
     return res.status(503).json({ message: "No se pudo enviar el mensaje. Intenta de nuevo." });
   } finally {

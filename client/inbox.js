@@ -26,15 +26,51 @@ const composeDialog = document.querySelector("#compose-dialog");
 const composeForm = document.querySelector("#compose-form");
 const composeError = document.querySelector("#compose-error");
 const sendMessageButton = document.querySelector("#send-message-button");
+const attachmentInput = document.querySelector("#compose-attachments");
+const attachmentList = document.querySelector("#compose-attachment-list");
 const toRecipientInput = document.querySelector("#to-recipient-input");
 const ccRecipientInput = document.querySelector("#cc-recipient-input");
 const toRecipientSuggestions = document.querySelector("#to-recipient-suggestions");
 const ccRecipientSuggestions = document.querySelector("#cc-recipient-suggestions");
 const selectedRecipients = { to: [], cc: [] };
 const selectedGroups = { to: [], cc: [] };
+const selectedAttachments = [];
 const recipientRequestIds = { to: 0, cc: 0 };
 let groupPickerRequestId = 0;
 let sendingMessage = false;
+
+function formatFileSize(value) {
+  return value < 1024 * 1024 ? `${(value / 1024).toFixed(0)} KB` : `${(value / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function renderSelectedAttachments() {
+  attachmentList.replaceChildren();
+  attachmentList.classList.toggle("hidden", selectedAttachments.length === 0);
+  selectedAttachments.forEach((file, index) => {
+    const item = document.createElement("li");
+    item.className = "flex items-center gap-3 rounded-lg border border-[#e1e5eb] bg-[#f8f9fb] px-3 py-2";
+    const icon = document.createElement("span");
+    icon.className = "grid size-8 shrink-0 place-items-center rounded-lg bg-white text-[9px] font-bold uppercase text-[#596273]";
+    icon.textContent = file.name.split(".").at(-1)?.slice(0, 4) || "FILE";
+    const details = document.createElement("span");
+    details.className = "min-w-0 flex-1";
+    const name = document.createElement("span");
+    name.className = "block truncate text-xs font-semibold text-[#343b48]";
+    name.textContent = file.name;
+    const size = document.createElement("span");
+    size.className = "text-[10px] text-[#778092]";
+    size.textContent = formatFileSize(file.size);
+    details.append(name, size);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.dataset.removeAttachment = String(index);
+    remove.className = "grid size-8 shrink-0 place-items-center rounded-lg text-lg text-[#697386] transition hover:bg-white hover:text-[#870000]";
+    remove.setAttribute("aria-label", `Quitar archivo ${file.name}`);
+    remove.textContent = "×";
+    item.append(icon, details, remove);
+    attachmentList.append(item);
+  });
+}
 
 function showToast(message) {
   toast.textContent = message;
@@ -382,6 +418,8 @@ function openCompose() {
     recipientRequestIds[role] += 1;
   }
   composeForm.reset();
+  selectedAttachments.length = 0;
+  renderSelectedAttachments();
   selectedRecipients.to.length = 0;
   selectedRecipients.cc.length = 0;
   selectedGroups.to.length = 0;
@@ -409,6 +447,10 @@ function closeCompose(force = false) {
   composeDialog.classList.add("hidden");
   composeDialog.classList.remove("flex");
   document.body.classList.remove("overflow-hidden");
+  selectedAttachments.length = 0;
+  renderSelectedAttachments();
+  composeForm.reset();
+  document.querySelector("#body-character-count").textContent = "0";
 }
 
 function roleLabel(role) {
@@ -760,6 +802,31 @@ document.querySelector("#compose-body").addEventListener("input", (event) => {
   document.querySelector("#body-character-count").textContent = event.currentTarget.value.length;
 });
 
+attachmentInput.addEventListener("change", () => {
+  let selectionError = "";
+  for (const file of attachmentInput.files) {
+    if (selectedAttachments.length >= 5) {
+      selectionError = "Puedes adjuntar hasta 5 archivos por mensaje.";
+      break;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      selectionError = `“${file.name}” supera el máximo de 10 MB.`;
+      continue;
+    }
+    selectedAttachments.push(file);
+  }
+  attachmentInput.value = "";
+  renderSelectedAttachments();
+  setComposeError(selectionError);
+});
+
+attachmentList.addEventListener("click", (event) => {
+  const remove = event.target.closest("[data-remove-attachment]");
+  if (!remove) return;
+  selectedAttachments.splice(Number(remove.dataset.removeAttachment), 1);
+  renderSelectedAttachments();
+});
+
 composeForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (sendingMessage) return;
@@ -787,11 +854,20 @@ composeForm.addEventListener("submit", async (event) => {
   sendMessageButton.querySelector("span").textContent = "Enviando…";
   setComposeError("");
   try {
+    const headers = {};
+    let requestBody = JSON.stringify(payload);
+    if (selectedAttachments.length > 0) {
+      requestBody = new FormData();
+      requestBody.append("message", JSON.stringify(payload));
+      for (const file of selectedAttachments) requestBody.append("attachments", file, file.name);
+    } else {
+      headers["Content-Type"] = "application/json";
+    }
     const response = await fetch("/api/v1/mensajes/enviar", {
       method: "POST",
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      headers,
+      body: requestBody,
     });
     if (response.status === 401) {
       window.location.replace("/");
@@ -806,9 +882,11 @@ composeForm.addEventListener("submit", async (event) => {
 
     sendingMessage = false;
     closeCompose(true);
+    const attachmentsSent = Number(result.adjuntos ?? 0);
+    const attachmentNote = attachmentsSent ? ` con ${attachmentsSent} archivo(s)` : "";
     showToast(result.terminos_enmascarados
-      ? `Mensaje enviado a ${result.destinatarios} destinatario(s); se enmascararon términos restringidos.`
-      : `Mensaje enviado a ${result.destinatarios} destinatario(s).`);
+      ? `Mensaje enviado a ${result.destinatarios} destinatario(s)${attachmentNote}; se enmascararon términos restringidos.`
+      : `Mensaje enviado a ${result.destinatarios} destinatario(s)${attachmentNote}.`);
     await loadInbox(1);
   } catch {
     setComposeError("No se pudo conectar con el servicio. El mensaje no se envió.");
