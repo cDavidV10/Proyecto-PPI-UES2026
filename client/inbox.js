@@ -719,7 +719,13 @@ loadCurrentUser().then((authenticated) => {
   if (!authenticated) return;
   configureMailbox();
   loadInbox(1);
-  if (new URLSearchParams(window.location.search).has("responder")) applyReplyDraft();
+  const navigationParams = new URLSearchParams(window.location.search);
+  if (navigationParams.has("responder")) {
+    applyReplyDraft();
+  } else if (navigationParams.has("redactar")) {
+    window.history.replaceState(null, "", "/bandeja");
+    openCompose();
+  }
   const refreshIfVisible = () => {
     if (document.visibilityState === "visible"
       && composeDialog.classList.contains("hidden")) {
