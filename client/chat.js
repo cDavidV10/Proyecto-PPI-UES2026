@@ -29,6 +29,8 @@ let historyRequestId = 0;
 let listRequestId = 0;
 let toastTimer;
 let sending = false;
+let socketConnected = Boolean(window.mensajeriaRealtimeConnected);
+let relayConnected = Boolean(window.mensajeriaChatRelayConnected);
 
 function initials(value) {
   return String(value ?? "Chat")
@@ -55,6 +57,16 @@ function showToast(message) {
 function setError(message) {
   chatError.textContent = message;
   chatError.classList.toggle("hidden", !message);
+}
+
+function setRealtimeStatus() {
+  const connected = socketConnected && relayConnected;
+  document.querySelector("#chat-connection-label").textContent = !socketConnected
+    ? "Reconectando…"
+    : relayConnected ? "En línea" : "Sin sincronización";
+  document.querySelector("#chat-connection-dot").className = connected
+    ? "size-1.5 rounded-full bg-[#2b8a45]"
+    : "size-1.5 rounded-full bg-[#d5a900]";
 }
 
 async function apiRequest(url, options = {}) {
@@ -377,8 +389,20 @@ window.addEventListener("chat-mensaje-nuevo", (event) => {
 });
 
 window.addEventListener("realtime-connected", () => {
+  socketConnected = true;
+  setRealtimeStatus();
   loadConversations();
   if (conversationId) openConversation(conversationId, { updateUrl: false });
+});
+
+window.addEventListener("realtime-disconnected", () => {
+  socketConnected = false;
+  setRealtimeStatus();
+});
+
+window.addEventListener("realtime-relay-status", (event) => {
+  relayConnected = Boolean(event.detail?.connected);
+  setRealtimeStatus();
 });
 
 document.querySelector("#logout-button").addEventListener("click", async () => {
@@ -394,3 +418,5 @@ document.querySelector("#logout-button").addEventListener("click", async () => {
 });
 
 initialize();
+socketConnected = Boolean(window.mensajeriaSocket?.connected);
+setRealtimeStatus();

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import pg from "pg";
 import { databaseConfig } from "./config.js";
 
-const { Pool } = pg;
+const { Pool, Client } = pg;
 
 function createSslConfig() {
   const mode = databaseConfig.sslMode.toLowerCase();
@@ -31,6 +31,18 @@ export const pool = new Pool({
   max: databaseConfig.max,
   connectionTimeoutMillis: databaseConfig.connectionTimeoutMillis,
 });
+
+export function createNotificationClient() {
+  return new Client({
+    host: databaseConfig.host,
+    port: databaseConfig.port,
+    database: databaseConfig.database,
+    user: databaseConfig.user,
+    password: databaseConfig.password,
+    ssl: createSslConfig(),
+    connectionTimeoutMillis: databaseConfig.connectionTimeoutMillis,
+  });
+}
 
 pool.on("error", (error) => {
   console.error("Error inesperado en el pool de PostgreSQL:", error.message);

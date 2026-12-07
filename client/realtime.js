@@ -2,7 +2,18 @@ const realtimeSocket = io();
 window.mensajeriaSocket = realtimeSocket;
 
 realtimeSocket.on("connect", () => {
+  window.mensajeriaRealtimeConnected = true;
   window.dispatchEvent(new Event("realtime-connected"));
+});
+
+realtimeSocket.on("disconnect", () => {
+  window.mensajeriaRealtimeConnected = false;
+  window.dispatchEvent(new Event("realtime-disconnected"));
+});
+
+realtimeSocket.on("chat:relay_status", (status) => {
+  window.mensajeriaChatRelayConnected = Boolean(status.connected);
+  window.dispatchEvent(new CustomEvent("realtime-relay-status", { detail: status }));
 });
 
 realtimeSocket.on("mensaje:nuevo", (message) => {
@@ -15,6 +26,8 @@ realtimeSocket.on("chat:mensaje_nuevo", (message) => {
 });
 
 realtimeSocket.on("connect_error", (error) => {
+  window.mensajeriaRealtimeConnected = false;
+  window.dispatchEvent(new Event("realtime-disconnected"));
   if (error.message === "unauthorized") window.location.replace("/");
 });
 

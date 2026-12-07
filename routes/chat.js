@@ -405,17 +405,14 @@ chat.post("/conversaciones/:id/mensajes", async (req, res) => {
        RETURNING tipo`,
       [conversationId.data, inserted.fecha_envio],
     );
-    const recipientsResult = await client.query(
-      `SELECT p.id_usuario::text AS id_usuario
-       FROM public.participantes_chat p
-       JOIN public.usuarios u ON u.id_usuario = p.id_usuario AND u.activo = TRUE
-       WHERE p.id_conversacion = $1 AND p.activo = TRUE`,
-      [conversationId.data],
-    );
     await client.query(
       `INSERT INTO public.registros_auditoria (id_usuario, tipo_evento, resultado, detalle)
        VALUES ($1, 'ENVIO_CHAT', 'EXITO', $2)`,
       [userId, `id_conversacion=${conversationId.data}; id_mensaje=${inserted.id_mensaje_chat}`],
+    );
+    await client.query(
+      "SELECT pg_notify('chat_message', $1)",
+      [JSON.stringify({ id_conversacion: conversationId.data, id_mensaje_chat: inserted.id_mensaje_chat })],
     );
     await client.query("COMMIT");
 
@@ -427,13 +424,6 @@ chat.post("/conversaciones/:id/mensajes", async (req, res) => {
       contenido: parsedBody.data.contenido,
       fecha_envio: inserted.fecha_envio,
     };
-    try {
-      for (const recipient of recipientsResult.rows) {
-        req.app.locals.io?.to(`user:${recipient.id_usuario}`).emit("chat:mensaje_nuevo", payload);
-      }
-    } catch (error) {
-      console.error("No se pudo publicar el evento del chat:", error.name ?? "Error");
-    }
     return res.status(201).json({ ...payload, tipo: participantResult.rows[0].tipo });
   } catch (error) {
     if (client) await client.query("ROLLBACK").catch(() => {});
