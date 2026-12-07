@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f8fa" />
+    <title>Grupos de contactos · Mensajería UES</title>
+    <link rel="stylesheet" href="/tailwind.css" />
+    <script src="/socket.io/socket.io.js" defer></script>
+    <script src="/realtime.js" defer></script>
+    <script src="/notification.js" defer></script>
+    <script src="/groups.js" defer></script>
+  </head>
+  <body class="min-h-screen bg-[#f7f8fa] font-sans text-[#252932] antialiased">
+    <div class="flex min-h-screen flex-col">
+      <header class="sticky top-0 z-20 border-b border-[#e1e5eb] bg-white">
+        <div class="flex h-[72px] items-center gap-4 px-4 sm:px-6">
+          <a href="/bandeja" class="flex shrink-0 items-center gap-3" aria-label="Mensajería UES, bandeja de entrada">
+            <span class="grid size-10 place-items-center rounded-xl bg-[#343b48] text-white"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" stroke="currentColor" stroke-width="1.8" /><path d="m5 7 7 5.5L19 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+            <span><span class="block text-[16px] font-bold leading-5 tracking-[-0.02em]">Mensajería UES</span><span class="hidden text-[11px] leading-4 text-[#697386] sm:block">Sistema de Mensajería Interna</span></span>
+          </a>
+          <div class="ml-auto flex items-center gap-3">
+            <div class="relative">
+              <button id="notification-button" type="button" aria-label="Notificaciones" aria-expanded="false" aria-controls="notification-panel" class="relative grid size-10 shrink-0 place-items-center rounded-full bg-[#f1f3f6] text-[#606a79] transition hover:bg-[#fff0f0] hover:text-[#870000]">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 12h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                <span id="notification-count" class="absolute -right-0.5 -top-0.5 hidden min-w-4 rounded-full bg-[#870000] px-1 py-0.5 text-[9px] font-bold leading-3 text-white">0</span>
+              </button>
+              <section id="notification-panel" role="region" aria-label="Centro de notificaciones" class="absolute right-0 top-12 z-50 hidden w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-[#dfe3e9] bg-white shadow-xl">
+                <header class="flex items-center justify-between border-b border-[#e1e5eb] px-4 py-3"><div><h2 class="text-sm font-bold text-[#252932]">Notificaciones</h2><p id="notification-total" class="mt-0.5 text-[11px] text-[#778092]">Cargando...</p></div><button id="notification-close" type="button" aria-label="Cerrar notificaciones" class="grid size-8 place-items-center rounded-lg text-lg text-[#697386] hover:bg-[#f1f2f4]">&times;</button></header>
+                <p id="notification-error" role="status" class="hidden px-4 py-3 text-xs text-[#a40000]"></p>
+                <div id="notification-list" class="max-h-[min(60vh,420px)] overflow-y-auto"><p id="notification-empty" class="hidden px-4 py-8 text-center text-xs text-[#697386]">No tienes mensajes sin leer.</p></div>
+                <footer class="border-t border-[#e1e5eb] px-4 py-3 text-center"><a href="/bandeja" class="text-xs font-semibold text-[#870000] hover:underline">Ver bandeja de entrada</a></footer>
+              </section>
+            </div>
+            <div class="hidden min-w-0 text-right sm:block"><span id="user-name" class="block max-w-44 truncate text-xs font-semibold text-[#343b48]">Usuario</span><span id="user-role" class="block text-[11px] text-[#778092]">Comunidad</span></div>
+            <span id="user-avatar" class="grid size-10 shrink-0 place-items-center rounded-full bg-[#e9ecf0] text-sm font-bold text-[#343b48]">U</span>
+          </div>
+        </div>
+        <nav aria-label="Navegación móvil" class="flex gap-1 overflow-x-auto border-t border-[#eef0f3] px-3 py-2 md:hidden">
+          <a href="/bandeja" class="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">Entrada</a>
+          <a href="/salida" class="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">Salida</a>
+          <a href="/bandeja?redactar=1" class="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">Redactar</a>
+          <a href="/contactos" class="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">Contactos</a>
+          <a href="/grupos" aria-current="page" class="shrink-0 rounded-lg bg-[#fff0f0] px-3 py-2 text-xs font-semibold text-[#870000]">Grupos</a>
+        </nav>
+      </header>
+
+      <div class="flex flex-1">
+        <aside class="hidden w-[226px] shrink-0 flex-col border-r border-[#dce1e8] bg-white px-3 py-6 md:flex">
+          <p class="px-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#697386]">Menú principal</p>
+          <nav aria-label="Menú principal" class="mt-4 space-y-1">
+            <a href="/bandeja" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]"><span class="size-1.5 rounded-full bg-[#bdc4ce]"></span>Entrada</a>
+            <a href="/salida" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]"><span class="size-1.5 rounded-full bg-[#bdc4ce]"></span>Salida</a>
+            <a href="/bandeja?redactar=1" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]"><span class="size-1.5 rounded-full bg-[#bdc4ce]"></span>Redactar</a>
+            <button type="button" data-info="La búsqueda se realiza desde la bandeja." class="flex h-11 w-full items-center gap-3 rounded-xl px-4 text-left text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]"><span class="size-1.5 rounded-full bg-[#bdc4ce]"></span>Búsqueda</button>
+            <a href="/contactos" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]"><span class="size-1.5 rounded-full bg-[#bdc4ce]"></span>Contactos</a>
+            <a href="/grupos" aria-current="page" class="relative flex h-11 items-center gap-3 rounded-r-xl bg-[#fff0f0] px-4 text-sm font-semibold text-[#870000] before:absolute before:inset-y-1 before:left-0 before:w-1 before:rounded-full before:bg-[#e35b63]"><span class="size-1.5 rounded-full bg-[#870000]"></span>Grupos</a>
+          </nav>
+          <div class="mt-auto border-t border-[#e1e5eb] pt-5"><p class="px-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#697386]">Cuenta</p><button type="button" data-info="El perfil estará disponible próximamente." class="mt-3 flex h-10 w-full items-center rounded-xl px-2.5 text-left text-sm text-[#697386] transition hover:bg-[#f7f8fa]">Mi perfil</button><button id="logout-button" type="button" class="mt-1 flex h-10 w-full items-center rounded-xl px-2.5 text-left text-sm text-[#697386] transition hover:bg-[#fff0f0] hover:text-[#870000]">Cerrar sesión</button></div>
+        </aside>
+
+        <main class="min-w-0 flex-1 px-4 py-7 sm:px-6 lg:px-7 lg:py-8">
+          <div class="mx-auto max-w-[1280px]">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div><h1 class="text-[27px] font-bold leading-8 tracking-[-0.03em] text-[#252932] sm:text-[30px]">Grupos de contactos</h1><p class="mt-1 text-sm text-[#697386]">Organiza contactos para incluirlos fácilmente como destinatarios.</p></div><button id="new-group-open" type="button" class="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#870000] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#700000]"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>Nuevo grupo</button></div>
+
+            <section class="mt-5 grid min-h-[520px] gap-5 rounded-2xl border border-[#dfe3e9] bg-white p-4 sm:p-5 lg:grid-cols-[340px_minmax(0,1fr)]">
+              <aside aria-label="Mis grupos" class="min-w-0">
+                <h2 class="text-sm font-bold text-[#343b48]">Mis grupos</h2>
+                <label class="relative mt-3 block"><span class="sr-only">Buscar grupo</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#87909e]"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.7" /><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg><input id="group-search" type="search" placeholder="Buscar grupo" class="h-10 w-full rounded-xl border border-[#dfe3e9] pl-10 pr-3 text-sm outline-none focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10" /></label>
+                <p id="group-list-status" role="status" class="mt-3 text-xs text-[#697386]"></p>
+                <div id="group-list" class="mt-3 space-y-2"></div>
+                <div id="group-list-empty" class="hidden rounded-xl border border-dashed border-[#d6dbe3] px-4 py-10 text-center"><p id="group-list-empty-title" class="text-sm font-semibold text-[#343b48]">Aún no tienes grupos</p><p id="group-list-empty-copy" class="mt-1 text-xs leading-5 text-[#697386]">Crea un grupo para organizar tus contactos.</p><button id="group-list-empty-add" type="button" class="mt-3 text-xs font-semibold text-[#870000] hover:underline">Crear grupo</button></div>
+              </aside>
+
+              <section id="group-detail" aria-label="Detalle del grupo" class="min-w-0 rounded-2xl border border-[#dfe3e9] bg-white p-4 sm:p-6">
+                <div id="group-detail-empty" class="flex h-full min-h-72 flex-col items-center justify-center text-center"><span class="grid size-12 place-items-center rounded-full bg-[#f1f3f6] text-[#697386]"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-6"><path d="M3.5 7.5h7l2 2h8v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-11Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /><path d="M10 14h7m-3.5-3.5v7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></span><p class="mt-3 text-sm font-semibold text-[#343b48]">Selecciona un grupo</p><p class="mt-1 max-w-xs text-xs leading-5 text-[#697386]">Elige un grupo de la lista o crea uno nuevo para administrar sus integrantes.</p></div>
+                <div id="group-detail-content" class="hidden">
+                  <header class="flex flex-col gap-3 border-b border-[#e1e5eb] pb-4 sm:flex-row sm:items-start sm:justify-between"><div class="min-w-0"><h2 id="group-detail-name" class="truncate text-xl font-bold text-[#252932]"></h2><p id="group-detail-meta" class="mt-1 text-xs text-[#697386]"></p></div><button id="add-member-open" type="button" class="h-10 shrink-0 rounded-xl border border-[#dfe3e9] px-4 text-sm font-semibold text-[#343b48] transition hover:bg-[#f7f8fa]">Agregar integrante</button></header>
+                  <div class="mt-4 flex items-center justify-between gap-3 text-[10px] font-bold uppercase tracking-wide text-[#778092]"><span>Integrantes</span><span>Acciones</span></div>
+                  <div id="group-members" class="mt-1 divide-y divide-[#e1e5eb]"></div>
+                  <div id="group-members-empty" class="hidden rounded-xl bg-[#f7f8fa] px-4 py-8 text-center"><p class="text-sm font-semibold text-[#343b48]">Este grupo aún no tiene integrantes</p><p class="mt-1 text-xs text-[#697386]">Agrega contactos de tu agenda personal.</p></div>
+                  <footer class="mt-5 border-t border-[#e1e5eb] pt-4"><div class="flex flex-wrap gap-2"><button id="rename-group-open" type="button" class="h-10 rounded-xl border border-[#dfe3e9] px-4 text-sm font-semibold text-[#343b48] transition hover:bg-[#f7f8fa]">Renombrar</button><button id="delete-group" type="button" class="h-10 rounded-xl border border-[#dfe3e9] px-4 text-sm font-semibold text-[#596273] transition hover:border-[#f0c8c8] hover:bg-[#fff5f5] hover:text-[#870000]">Eliminar</button></div><p class="mt-4 text-[11px] text-[#778092]">Los cambios en el grupo no modifican mensajes enviados anteriormente.</p></footer>
+                </div>
+              </section>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <dialog id="new-group-dialog" class="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border-0 bg-white p-0 shadow-2xl backdrop:bg-[#161922]/40"><form id="new-group-form" class="p-5 sm:p-7"><div class="flex items-start justify-between gap-4"><div><h2 class="text-lg font-bold text-[#252932]">Crear grupo</h2><p class="mt-1 text-sm text-[#697386]">Usa un nombre que puedas reconocer fácilmente.</p></div><button type="button" data-close-dialog="new-group-dialog" aria-label="Cerrar" class="grid size-8 shrink-0 place-items-center rounded-lg text-lg text-[#697386] hover:bg-[#f1f2f4]">&times;</button></div><label for="new-group-name" class="mt-5 block text-sm font-semibold text-[#343b48]">Nombre del grupo</label><input id="new-group-name" type="text" maxlength="100" required placeholder="Ej. Equipo de estudio" class="mt-2 h-11 w-full rounded-xl border border-[#d6dbe3] px-3.5 text-sm outline-none focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10" /><p id="new-group-error" role="alert" class="mt-3 hidden rounded-lg border border-[#f3caca] bg-[#fff5f5] px-3 py-2.5 text-sm text-[#870000]"></p><div class="mt-6 flex justify-end gap-2"><button type="button" data-close-dialog="new-group-dialog" class="h-10 rounded-xl border border-[#dfe3e9] px-4 text-sm font-semibold text-[#596273] hover:bg-[#f7f8fa]">Cancelar</button><button id="save-new-group" type="submit" class="h-10 rounded-xl bg-[#870000] px-5 text-sm font-semibold text-white hover:bg-[#700000]">Crear grupo</button></div></form></dialog>
+
+    <dialog id="rename-group-dialog" class="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border-0 bg-white p-0 shadow-2xl backdrop:bg-[#161922]/40"><form id="rename-group-form" class="p-5 sm:p-7"><div class="flex items-start justify-between gap-4"><div><h2 class="text-lg font-bold text-[#252932]">Renombrar grupo</h2><p class="mt-1 text-sm text-[#697386]">El nuevo nombre debe ser único en tu cuenta.</p></div><button type="button" data-close-dialog="rename-group-dialog" aria-label="Cerrar" class="grid size-8 shrink-0 place-items-center rounded-lg text-lg text-[#697386] hover:bg-[#f1f2f4]">&times;</button></div><label for="rename-group-name" class="mt-5 block text-sm font-semibold text-[#343b48]">Nombre del grupo</label><input id="rename-group-name" type="text" maxlength="100" required class="mt-2 h-11 w-full rounded-xl border border-[#d6dbe3] px-3.5 text-sm outline-none focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10" /><p id="rename-group-error" role="alert" class="mt-3 hidden rounded-lg border border-[#f3caca] bg-[#fff5f5] px-3 py-2.5 text-sm text-[#870000]"></p><div class="mt-6 flex justify-end gap-2"><button type="button" data-close-dialog="rename-group-dialog" class="h-10 rounded-xl border border-[#dfe3e9] px-4 text-sm font-semibold text-[#596273] hover:bg-[#f7f8fa]">Cancelar</button><button id="save-group-name" type="submit" class="h-10 rounded-xl bg-[#870000] px-5 text-sm font-semibold text-white hover:bg-[#700000]">Guardar cambios</button></div></form></dialog>
+
+    <dialog id="add-member-dialog" class="m-auto w-[calc(100%-2rem)] max-w-xl rounded-2xl border-0 bg-white p-0 shadow-2xl backdrop:bg-[#161922]/40"><div class="p-5 sm:p-7"><div class="flex items-start justify-between gap-4"><div><h2 class="text-lg font-bold text-[#252932]">Agregar integrante</h2><p id="add-member-description" class="mt-1 text-sm text-[#697386]">Selecciona un contacto de tu agenda.</p></div><button type="button" data-close-dialog="add-member-dialog" aria-label="Cerrar" class="grid size-8 shrink-0 place-items-center rounded-lg text-lg text-[#697386] hover:bg-[#f1f2f4]">&times;</button></div><label for="member-search" class="mt-5 block text-sm font-semibold text-[#343b48]">Buscar contacto</label><input id="member-search" type="search" autocomplete="off" placeholder="Nombre, alias o correo" class="mt-2 h-11 w-full rounded-xl border border-[#d6dbe3] px-3.5 text-sm outline-none focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10" /><p id="member-search-status" role="status" class="mt-3 text-xs text-[#697386]"></p><div id="member-results" class="mt-2 max-h-72 overflow-y-auto rounded-xl border border-[#e1e5eb]"></div></div></dialog>
+
+    <div id="groups-toast" role="status" aria-live="polite" class="fixed bottom-5 left-1/2 z-[70] hidden -translate-x-1/2 rounded-xl bg-[#252932] px-4 py-3 text-sm font-medium text-white shadow-xl"></div>
+  </body>
+</html>

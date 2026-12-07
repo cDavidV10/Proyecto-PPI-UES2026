@@ -19,9 +19,12 @@ const messageIdSchema = z.string().regex(/^[1-9]\d{0,18}$/);
 const mailboxSchema = z.enum(["entrada", "salida"]);
 const recipientQuerySchema = z.object({ q: z.string().trim().min(2).max(100) }).strict();
 const recipientEmailSchema = z.string().trim().email().max(180).transform((email) => email.toLowerCase());
+const groupIdSchema = z.string().regex(/^[1-9]\d{0,18}$/);
 const sendMessageSchema = z.object({
-  to: z.array(recipientEmailSchema).min(1).max(50),
+  to: z.array(recipientEmailSchema).max(50).default([]),
   cc: z.array(recipientEmailSchema).max(50).default([]),
+  toGroups: z.array(groupIdSchema).max(50).default([]),
+  ccGroups: z.array(groupIdSchema).max(50).default([]),
   subject: z.string().trim().min(1).max(150),
   body: z.string().trim().min(1).max(10000),
 }).strict().superRefine((message, context) => {
@@ -29,6 +32,14 @@ const sendMessageSchema = z.object({
   const uniqueCc = new Set(message.cc.filter((email) => !uniqueTo.has(email)));
   if (uniqueTo.size + uniqueCc.size > 50) {
     context.addIssue({ code: "custom", path: ["to"], message: "No puedes agregar más de 50 destinatarios." });
+  }
+  const uniqueToGroups = new Set(message.toGroups);
+  const uniqueCcGroups = new Set(message.ccGroups);
+  if (uniqueTo.size === 0 && uniqueToGroups.size === 0) {
+    context.addIssue({ code: "custom", path: ["to"], message: "Agrega al menos un destinatario principal." });
+  }
+  if (uniqueToGroups.size + uniqueCcGroups.size > 50) {
+    context.addIssue({ code: "custom", path: ["toGroups"], message: "No puedes seleccionar más de 50 grupos." });
   }
 });
 
@@ -126,13 +137,11 @@ mensajes.post("/enviar", async (req, res) => {
     return res.status(422).json({ message: "Revisa destinatarios, asunto y contenido del mensaje." });
   }
 
-  const { to, cc, subject, body } = parsed.data;
+  const { to, cc, toGroups, ccGroups, subject, body } = parsed.data;
   const uniqueTo = [...new Set(to)];
-  const recipientsInTo = new Set(uniqueTo);
-  const recipients = [
-    ...uniqueTo.map((email) => ({ email, role: "PARA" })),
-    ...[...new Set(cc)].filter((email) => !recipientsInTo.has(email)).map((email) => ({ email, role: "CC" })),
-  ];
+  const uniqueCc = [...new Set(cc)];
+  const uniqueToGroups = [...new Set(toGroups)];
+  const uniqueCcGroups = [...new Set(ccGroups)];
   const senderId = req.authenticatedUser.id;
   let client;
 
@@ -147,6 +156,56 @@ mensajes.post("/enviar", async (req, res) => {
     if (senderResult.rowCount !== 1) {
       await client.query("ROLLBACK");
       return res.status(401).json({ message: "La cuenta ya no está activa. Inicia sesión nuevamente." });
+    }
+
+    const groupIds = [...new Set([...uniqueToGroups, ...uniqueCcGroups])];
+    const membersByGroup = new Map(groupIds.map((groupId) => [groupId, []]));
+    if (groupIds.length > 0) {
+      const groupResult = await client.query(
+        `SELECT g.id_grupo::text AS id_grupo,
+                lower(u.correo_institucional) AS correo_institucional
+         FROM public.grupos_contactos g
+         LEFT JOIN public.miembros_grupo mg
+           ON mg.id_grupo = g.id_grupo AND mg.id_propietario = g.id_propietario
+         LEFT JOIN public.contactos_personales c
+           ON c.id_contacto = mg.id_contacto AND c.id_propietario = g.id_propietario
+         LEFT JOIN public.usuarios u
+           ON u.id_usuario = c.id_usuario_contacto AND u.activo = TRUE
+         WHERE g.id_propietario = $1 AND g.id_grupo = ANY($2::bigint[])
+         ORDER BY g.id_grupo, lower(u.correo_institucional)`,
+        [senderId, groupIds],
+      );
+      const foundGroups = new Set(groupResult.rows.map((row) => row.id_grupo));
+      if (foundGroups.size !== groupIds.length) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ message: "Uno de los grupos seleccionados no existe en tu cuenta." });
+      }
+      for (const row of groupResult.rows) {
+        if (row.correo_institucional) membersByGroup.get(row.id_grupo).push(row.correo_institucional);
+      }
+    }
+
+    const recipientsByEmail = new Map();
+    for (const email of uniqueTo) recipientsByEmail.set(email, { email, role: "PARA" });
+    for (const groupId of uniqueToGroups) {
+      for (const email of membersByGroup.get(groupId) ?? []) recipientsByEmail.set(email, { email, role: "PARA" });
+    }
+    for (const email of uniqueCc) {
+      if (!recipientsByEmail.has(email)) recipientsByEmail.set(email, { email, role: "CC" });
+    }
+    for (const groupId of uniqueCcGroups) {
+      for (const email of membersByGroup.get(groupId) ?? []) {
+        if (!recipientsByEmail.has(email)) recipientsByEmail.set(email, { email, role: "CC" });
+      }
+    }
+    const recipients = [...recipientsByEmail.values()];
+    if (!recipients.some((recipient) => recipient.role === "PARA")) {
+      await client.query("ROLLBACK");
+      return res.status(422).json({ message: "Agrega al menos un integrante válido en Para." });
+    }
+    if (recipients.length > 50) {
+      await client.query("ROLLBACK");
+      return res.status(422).json({ message: "Los grupos seleccionados superan el límite de 50 destinatarios únicos." });
     }
 
     const emailList = recipients.map((recipient) => recipient.email);

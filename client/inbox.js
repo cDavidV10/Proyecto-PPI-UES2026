@@ -31,7 +31,9 @@ const ccRecipientInput = document.querySelector("#cc-recipient-input");
 const toRecipientSuggestions = document.querySelector("#to-recipient-suggestions");
 const ccRecipientSuggestions = document.querySelector("#cc-recipient-suggestions");
 const selectedRecipients = { to: [], cc: [] };
+const selectedGroups = { to: [], cc: [] };
 const recipientRequestIds = { to: 0, cc: 0 };
+let groupPickerRequestId = 0;
 let sendingMessage = false;
 
 function showToast(message) {
@@ -133,6 +135,138 @@ function renderRecipientChips(role) {
     chip.append(label, remove);
     container.insertBefore(chip, input);
   }
+  renderGroupChips(role);
+}
+
+function renderGroupChips(role) {
+  const container = document.querySelector(`#${role}-recipient-chips`);
+  const input = inputFor(role);
+  container.querySelectorAll("[data-group-chip]").forEach((chip) => chip.remove());
+
+  for (const group of selectedGroups[role]) {
+    const chip = document.createElement("span");
+    chip.dataset.groupChip = "true";
+    chip.className = "inline-flex max-w-full items-center gap-1.5 rounded-lg bg-[#fff0f0] py-1 pl-2.5 pr-1.5 text-xs text-[#870000]";
+    const label = document.createElement("span");
+    label.className = "max-w-52 truncate font-medium";
+    label.textContent = `Grupo: ${group.nombre_grupo} (${group.total_miembros})`;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.dataset.removeGroup = group.id_grupo;
+    remove.dataset.recipientRole = role;
+    remove.setAttribute("aria-label", `Quitar grupo ${group.nombre_grupo}`);
+    remove.className = "grid size-5 shrink-0 place-items-center rounded-md text-sm text-[#870000] hover:bg-white";
+    remove.textContent = "×";
+    chip.append(label, remove);
+    container.insertBefore(chip, input);
+  }
+}
+
+function addGroupToRecipients(role, group) {
+  const otherRole = role === "to" ? "cc" : "to";
+  const alreadySelected = selectedGroups[role].some((selected) => selected.id_grupo === group.id_grupo);
+  const selectedInOtherRole = selectedGroups[otherRole].some((selected) => selected.id_grupo === group.id_grupo);
+  if (alreadySelected) {
+    setComposeError("Ese grupo ya está agregado.");
+    return;
+  }
+  if (role === "cc" && selectedInOtherRole) {
+    setComposeError("Ese grupo ya está en Para; sus integrantes recibirán una sola copia como destinatarios principales.");
+    return;
+  }
+  if (role === "to" && selectedInOtherRole) {
+    selectedGroups.cc = selectedGroups.cc.filter((selected) => selected.id_grupo !== group.id_grupo);
+    renderGroupChips("cc");
+  }
+  const totalSelections = selectedRecipients.to.length + selectedRecipients.cc.length
+    + selectedGroups.to.length + selectedGroups.cc.length;
+  if (totalSelections >= 50) {
+    setComposeError("Puedes agregar como máximo 50 destinatarios o grupos.");
+    return;
+  }
+
+  selectedGroups[role].push(group);
+  renderGroupChips(role);
+  document.querySelector(`#${role}-group-suggestions`).classList.add("hidden");
+  setComposeError("");
+}
+
+function renderGroupSuggestions(role, items) {
+  const list = document.querySelector(`#${role}-group-suggestions`);
+  list.replaceChildren();
+  if (items.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "px-3 py-4 text-center";
+    const message = document.createElement("p");
+    message.className = "text-xs text-[#697386]";
+    message.textContent = "Aún no tienes grupos para seleccionar.";
+    const link = document.createElement("a");
+    link.href = "/grupos";
+    link.className = "mt-2 inline-block text-xs font-semibold text-[#870000] hover:underline";
+    link.textContent = "Crear un grupo";
+    empty.append(message, link);
+    list.append(empty);
+  } else {
+    for (const group of items) {
+      const selectedHere = selectedGroups[role].some((selected) => selected.id_grupo === group.id_grupo);
+      const selectedElsewhere = selectedGroups[role === "to" ? "cc" : "to"]
+        .some((selected) => selected.id_grupo === group.id_grupo);
+      const emptyGroup = Number(group.total_miembros) === 0;
+      const option = document.createElement("button");
+      option.type = "button";
+      option.role = "option";
+      option.disabled = selectedHere || selectedElsewhere || emptyGroup;
+      option.className = "flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition hover:bg-[#fff0f0] disabled:cursor-not-allowed disabled:opacity-55";
+      const name = document.createElement("span");
+      name.className = "truncate text-sm font-medium text-[#343b48]";
+      name.textContent = group.nombre_grupo;
+      const state = document.createElement("span");
+      state.className = "shrink-0 text-[11px] text-[#697386]";
+      state.textContent = emptyGroup
+        ? "Sin integrantes"
+        : selectedHere || selectedElsewhere ? "Ya agregado" : `${group.total_miembros} integrantes`;
+      option.append(name, state);
+      if (!option.disabled) option.addEventListener("click", () => addGroupToRecipients(role, group));
+      list.append(option);
+    }
+  }
+  list.classList.remove("hidden");
+}
+
+async function toggleGroupSelector(role) {
+  const list = document.querySelector(`#${role}-group-suggestions`);
+  const otherRole = role === "to" ? "cc" : "to";
+  document.querySelector(`#${otherRole}-group-suggestions`).classList.add("hidden");
+  suggestionsFor(role).classList.add("hidden");
+  if (!list.classList.contains("hidden")) {
+    list.classList.add("hidden");
+    return;
+  }
+  const requestId = ++groupPickerRequestId;
+  list.replaceChildren();
+  const loading = document.createElement("p");
+  loading.className = "px-3 py-3 text-xs text-[#697386]";
+  loading.textContent = "Cargando tus grupos...";
+  list.append(loading);
+  list.classList.remove("hidden");
+  try {
+    const response = await fetch("/api/v1/grupos", { credentials: "same-origin" });
+    if (requestId !== groupPickerRequestId) return;
+    if (response.status === 401) {
+      window.location.replace("/");
+      return;
+    }
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message ?? "No se pudieron cargar los grupos.");
+    renderGroupSuggestions(role, data.items);
+  } catch (error) {
+    if (requestId !== groupPickerRequestId) return;
+    list.replaceChildren();
+    const message = document.createElement("p");
+    message.className = "px-3 py-3 text-xs text-[#a40000]";
+    message.textContent = error.message ?? "No se pudieron cargar los grupos.";
+    list.append(message);
+  }
 }
 
 function addRecipient(role, recipient) {
@@ -156,8 +290,9 @@ function addRecipient(role, recipient) {
     );
     renderRecipientChips("cc");
   }
-  if (selectedRecipients.to.length + selectedRecipients.cc.length >= 50) {
-    setComposeError("Puedes agregar como máximo 50 destinatarios únicos.");
+  if (selectedRecipients.to.length + selectedRecipients.cc.length
+    + selectedGroups.to.length + selectedGroups.cc.length >= 50) {
+    setComposeError("Puedes agregar como máximo 50 destinatarios o grupos.");
     return;
   }
 
@@ -249,6 +384,8 @@ function openCompose() {
   composeForm.reset();
   selectedRecipients.to.length = 0;
   selectedRecipients.cc.length = 0;
+  selectedGroups.to.length = 0;
+  selectedGroups.cc.length = 0;
   renderRecipientChips("to");
   renderRecipientChips("cc");
   document.querySelector("#cc-recipient-section").classList.add("hidden");
@@ -257,6 +394,8 @@ function openCompose() {
   ccRecipientSuggestions.replaceChildren();
   toRecipientSuggestions.classList.add("hidden");
   ccRecipientSuggestions.classList.add("hidden");
+  document.querySelector("#to-group-suggestions").classList.add("hidden");
+  document.querySelector("#cc-group-suggestions").classList.add("hidden");
   document.querySelector("#body-character-count").textContent = "0";
   setComposeError("");
   composeDialog.classList.remove("hidden");
@@ -583,10 +722,16 @@ for (const [role, input, list] of [
 document.addEventListener("click", (event) => {
   if (!document.querySelector("#to-recipient-group").contains(event.target)) {
     toRecipientSuggestions.classList.add("hidden");
+    document.querySelector("#to-group-suggestions").classList.add("hidden");
   }
   if (!document.querySelector("#cc-recipient-section").contains(event.target)) {
     ccRecipientSuggestions.classList.add("hidden");
+    document.querySelector("#cc-group-suggestions").classList.add("hidden");
   }
+});
+
+document.querySelectorAll("[data-group-role]").forEach((button) => {
+  button.addEventListener("click", () => toggleGroupSelector(button.dataset.groupRole));
 });
 
 for (const container of [
@@ -594,6 +739,13 @@ for (const container of [
   document.querySelector("#cc-recipient-chips"),
 ]) {
   container.addEventListener("click", (event) => {
+    const removeGroup = event.target.closest("[data-remove-group]");
+    if (removeGroup) {
+      const role = removeGroup.dataset.recipientRole;
+      selectedGroups[role] = selectedGroups[role].filter((group) => group.id_grupo !== removeGroup.dataset.removeGroup);
+      renderGroupChips(role);
+      return;
+    }
     const remove = event.target.closest("[data-remove-recipient]");
     if (!remove) return;
     const role = remove.dataset.recipientRole;
@@ -611,7 +763,7 @@ document.querySelector("#compose-body").addEventListener("input", (event) => {
 composeForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (sendingMessage) return;
-  if (selectedRecipients.to.length === 0) {
+  if (selectedRecipients.to.length === 0 && selectedGroups.to.length === 0) {
     setComposeError("Agrega al menos un destinatario en Para.");
     toRecipientInput.focus();
     return;
@@ -620,6 +772,8 @@ composeForm.addEventListener("submit", async (event) => {
   const payload = {
     to: selectedRecipients.to.map((recipient) => recipient.correo_institucional),
     cc: selectedRecipients.cc.map((recipient) => recipient.correo_institucional),
+    toGroups: selectedGroups.to.map((group) => group.id_grupo),
+    ccGroups: selectedGroups.cc.map((group) => group.id_grupo),
     subject: document.querySelector("#compose-subject").value.trim(),
     body: document.querySelector("#compose-body").value.trim(),
   };

@@ -15,6 +15,10 @@ mensajeria.get("/contactos", requireAuth, (_req, res) => {
   return res.sendFile(process.cwd() + "/client/contacts.html");
 });
 
+mensajeria.get("/grupos", requireAuth, (_req, res) => {
+  return res.sendFile(process.cwd() + "/client/groups.html");
+});
+
 mensajeria.get("/mensajes/:id", requireAuth, (_req, res) => {
   return res.sendFile(process.cwd() + "/client/message.html");
 });
