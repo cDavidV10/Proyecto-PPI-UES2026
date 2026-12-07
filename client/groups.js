@@ -156,6 +156,7 @@ function renderSelectedGroup() {
   groupDetailEmpty.classList.add("hidden");
   groupDetailContent.classList.remove("hidden");
   document.querySelector("#group-detail-name").textContent = selectedGroup.nombre_grupo;
+  document.querySelector("#group-chat-open").href = `/chat?grupo=${encodeURIComponent(selectedGroup.id_grupo)}`;
   const count = Number(selectedGroup.total_miembros);
   document.querySelector("#group-detail-meta").textContent = `${count} ${count === 1 ? "integrante" : "integrantes"} · creado por ti`;
   renderMembers(selectedGroup);

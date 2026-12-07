@@ -118,6 +118,14 @@ function createContactRow(contact) {
   const actionsCell = createCell("px-4 py-3");
   const actions = document.createElement("div");
   actions.className = "flex justify-end gap-2";
+  if (contact.activo) {
+    const chatLink = document.createElement("a");
+    chatLink.href = `/chat?contact=${encodeURIComponent(contact.id_contacto)}`;
+    chatLink.className = "rounded-lg px-2 py-1 text-xs font-semibold text-[#870000] transition hover:bg-[#fff0f0]";
+    chatLink.textContent = "Chat";
+    chatLink.setAttribute("aria-label", `Abrir chat con ${contact.nombre_completo}`);
+    actions.append(chatLink);
+  }
   const edit = document.createElement("button");
   edit.type = "button";
   edit.dataset.contactAction = "edit";
