@@ -23,6 +23,11 @@ mensajeria.get("/chat", requireAuth, (_req, res) => {
   return res.sendFile(process.cwd() + "/client/chat.html");
 });
 
+mensajeria.get(["/admin", "/admin.html"], requireAuth, (req, res) => {
+  if (req.authenticatedUser.role !== "ADMINISTRADOR") return res.redirect(303, "/bandeja");
+  return res.sendFile(process.cwd() + "/client/admin.html");
+});
+
 mensajeria.get("/mensajes/:id", requireAuth, (_req, res) => {
   return res.sendFile(process.cwd() + "/client/message.html");
 });

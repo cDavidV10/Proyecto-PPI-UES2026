@@ -18,6 +18,10 @@ function showMessage(message) {
   loginMessage.classList.remove("hidden");
 }
 
+function homeForRole(role) {
+  return role === "ADMINISTRADOR" ? "/admin" : "/bandeja";
+}
+
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   loginMessage.classList.add("hidden");
@@ -42,7 +46,7 @@ loginForm.addEventListener("submit", async (event) => {
     }
 
     loginForm.reset();
-    window.location.assign("/bandeja");
+    window.location.assign(homeForRole(result.user?.role));
   } catch {
     showMessage("No se pudo conectar con el servicio. Intenta de nuevo.");
   } finally {
@@ -54,7 +58,10 @@ loginForm.addEventListener("submit", async (event) => {
 async function restoreSession() {
   try {
     const response = await fetch("/api/v1/auth/session", { credentials: "same-origin" });
-    if (response.ok) window.location.replace("/bandeja");
+    if (response.ok) {
+      const { user } = await response.json();
+      window.location.replace(homeForRole(user.role));
+    }
   } catch {
     // El formulario sigue disponible si el servicio no responde.
   }
