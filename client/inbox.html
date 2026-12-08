@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Bandeja de entrada · Mensajería UES</title>
+    <link rel="stylesheet" href="/tailwind.css" />
+    <script src="/socket.io/socket.io.js" defer></script>
+    <script src="/realtime.js" defer></script>
+    <script src="/notification.js" defer></script>
+    <script src="/inbox.js" defer></script>
+  </head>
+  <body class="min-h-screen bg-[#f7f8fa] font-sans text-[#252932] antialiased">
+    <div class="flex min-h-screen flex-col">
+      <header class="sticky top-0 z-20 border-b border-[#e1e5eb] bg-white">
+        <div class="flex h-[72px] items-center gap-4 px-4 sm:px-6">
+          <a href="/bandeja" class="flex shrink-0 items-center gap-3" aria-label="Mensajería UES, bandeja de entrada">
+            <span class="grid size-10 place-items-center rounded-xl bg-[#343b48] text-white">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5">
+                <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" stroke="currentColor" stroke-width="1.8" />
+                <path d="m5 7 7 5.5L19 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <span>
+              <span class="block text-[16px] font-bold leading-5 tracking-[-0.02em]">Mensajería UES</span>
+              <span class="hidden text-[11px] leading-4 text-[#697386] sm:block">Sistema de Mensajería Interna</span>
+            </span>
+          </a>
+
+          <label class="relative ml-auto hidden w-full max-w-[340px] md:block">
+            <span class="sr-only">Buscar en el sistema</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#87909e]">
+              <circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.7" />
+              <path d="m16 16 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+            </svg>
+            <input id="global-search" type="search" placeholder="Buscar en el sistema" class="h-10 w-full rounded-xl border border-[#e1e5eb] bg-[#f7f8fa] pl-10 pr-3 text-sm outline-none transition placeholder:text-[#778092] focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10" />
+          </label>
+
+<div class="relative">
+            <button id="notification-button" type="button" aria-label="Notificaciones" aria-expanded="false" aria-controls="notification-panel" class="relative grid size-10 shrink-0 place-items-center rounded-full bg-[#f1f3f6] text-[#606a79] transition hover:bg-[#fff0f0] hover:text-[#870000]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 12h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <span id="notification-count" class="absolute -right-0.5 -top-0.5 hidden min-w-4 rounded-full bg-[#870000] px-1 py-0.5 text-[9px] font-bold leading-3 text-white">0</span>
+            </button>
+            <section id="notification-panel" role="region" aria-label="Centro de notificaciones" class="absolute right-0 top-12 z-50 hidden w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-[#dfe3e9] bg-white shadow-xl">
+              <header class="flex items-center justify-between border-b border-[#e1e5eb] px-4 py-3">
+                <div><h2 class="text-sm font-bold text-[#252932]">Notificaciones</h2><p id="notification-total" class="mt-0.5 text-[11px] text-[#778092]">Cargando...</p></div>
+                <button id="notification-close" type="button" aria-label="Cerrar notificaciones" class="grid size-8 place-items-center rounded-lg text-lg text-[#697386] hover:bg-[#f1f2f4]">&times;</button>
+              </header>
+              <p id="notification-error" role="status" class="hidden px-4 py-3 text-xs text-[#a40000]"></p>
+              <div id="notification-list" class="max-h-[min(60vh,420px)] overflow-y-auto">
+                <p id="notification-empty" class="hidden px-4 py-8 text-center text-xs text-[#697386]">No tienes mensajes sin leer.</p>
+              </div>
+              <footer class="border-t border-[#e1e5eb] px-4 py-3 text-center"><a href="/bandeja" class="text-xs font-semibold text-[#870000] hover:underline">Ver bandeja de entrada</a></footer>
+            </section>
+          </div>
+          <div class="flex shrink-0 items-center gap-2.5">
+            <span id="user-avatar" class="grid size-10 place-items-center rounded-full bg-[#e9ecf0] text-sm font-bold text-[#343b48]">U</span>
+            <span class="hidden min-w-0 sm:block">
+              <span id="user-name" class="block max-w-36 truncate text-xs font-semibold text-[#343b48]">Usuario</span>
+              <span id="user-role" class="block text-[11px] text-[#778092]">Comunidad</span>
+            </span>
+          </div>
+        </div>
+
+        <nav aria-label="Navegación móvil" class="flex gap-1 overflow-x-auto border-t border-[#eef0f3] px-3 py-2 md:hidden">
+          <a href="/bandeja" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#fff0f0] px-3 py-2 text-xs font-semibold text-[#870000]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M4 13h4.5l1.5 2h4l1.5-2H20M12 4v7m0 0-3-3m3 3 3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Entrada
+          </a>
+          <button type="button" data-open-mailbox="salida" data-mailbox-nav="salida" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Salida
+          </button>
+          <button type="button" data-open-compose class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6M18.5 3.5a2.12 2.12 0 0 1 3 3L12 16l-4 1 1-4 9.5-9.5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Redactar
+          </button>
+          <a href="/contactos" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8" /><circle cx="10" cy="10.5" r="2.5" stroke="currentColor" stroke-width="1.8" /><path d="M6.5 16.5a4 4 0 0 1 7 0M16 9h2.5M16 13h2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+            Contactos
+          </a>
+          <a href="/grupos" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Grupos
+          </a>
+          <a href="/chat" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M4 5h16v12H9l-5 3V5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+            Chat
+          </a>
+          <a href="/perfil" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" /><circle cx="12" cy="9.5" r="2.75" stroke="currentColor" stroke-width="1.8" /><path d="M7.5 18a5.2 5.2 0 0 1 9 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+            Mi perfil
+          </a>
+        </nav>
+      </header>
+
+      <div class="flex flex-1">
+        <aside class="hidden w-[226px] shrink-0 flex-col border-r border-[#dce1e8] bg-white px-3 py-6 md:flex">
+          <p class="px-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#697386]">Menú principal</p>
+          <nav aria-label="Menú principal" class="mt-4 space-y-1">
+            <a href="/bandeja" aria-current="page" class="relative flex h-11 items-center gap-3 rounded-r-xl bg-[#fff0f0] px-4 text-sm font-semibold text-[#870000] before:absolute before:inset-y-1 before:left-0 before:w-1 before:rounded-full before:bg-[#e35b63]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M4 13h4.5l1.5 2h4l1.5-2H20M12 4v7m0 0-3-3m3 3 3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Entrada
+            </a>
+            <button type="button" data-open-mailbox="salida" data-mailbox-nav="salida" class="flex h-11 w-full items-center gap-3 rounded-xl px-4 text-left text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Salida
+            </button>
+            <button type="button" data-open-compose class="flex h-11 w-full items-center gap-3 rounded-xl px-4 text-left text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6M18.5 3.5a2.12 2.12 0 0 1 3 3L12 16l-4 1 1-4 9.5-9.5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Redactar
+            </button>
+            <a href="/contactos" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8" /><circle cx="10" cy="10.5" r="2.5" stroke="currentColor" stroke-width="1.8" /><path d="M6.5 16.5a4 4 0 0 1 7 0M16 9h2.5M16 13h2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+              Contactos
+            </a>
+            <a href="/grupos" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Grupos
+            </a>
+            <a href="/chat" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M4 5h16v12H9l-5 3V5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+              Chat
+            </a>
+          </nav>
+
+          <div class="mt-auto border-t border-[#e1e5eb] pt-5">
+            <p class="px-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#697386]">Cuenta</p>
+            <a href="/perfil" class="mt-3 flex h-10 w-full items-center gap-3 rounded-xl px-2.5 text-left text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" /><circle cx="12" cy="9.5" r="2.75" stroke="currentColor" stroke-width="1.8" /><path d="M7.5 18a5.2 5.2 0 0 1 9 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+              Mi perfil
+            </a>
+            <button id="logout-button" type="button" class="mt-1 flex h-10 w-full items-center gap-3 rounded-xl px-2.5 text-left text-sm text-[#697386] transition hover:bg-[#fff0f0] hover:text-[#870000]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Cerrar sesión
+            </button>
+          </div>
+        </aside>
+
+        <main class="min-w-0 flex-1 px-4 py-7 sm:px-6 lg:px-7 lg:py-8">
+          <div class="mx-auto max-w-[1280px]">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <h1 id="page-title" class="text-[27px] font-bold leading-8 tracking-[-0.03em] text-[#252932] sm:text-[30px]">Bandeja de entrada</h1>
+                <p class="mt-1 text-sm text-[#697386]">Consulta y organiza los mensajes recibidos.</p>
+              </div>
+              <button type="button" data-open-compose class="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#870000] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#700000] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#870000]/20">
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+                Nuevo mensaje
+              </button>
+            </div>
+
+            <section aria-label="Resumen de mensajes" class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <article class="rounded-2xl border border-[#dfe3e9] bg-white px-4 py-3.5 sm:max-w-[200px]">
+                <p id="total-stat-label" class="text-xs text-[#697386]">Mensajes recibidos</p>
+                <p class="mt-1 text-[25px] font-bold leading-7 text-[#252932]" id="total-messages">0</p>
+              </article>
+              <article class="rounded-2xl border border-[#dfe3e9] bg-white px-4 py-3.5 sm:max-w-[200px]">
+                <p id="second-stat-label" class="text-xs text-[#697386]">Sin leer</p>
+                <p class="mt-1 text-[25px] font-bold leading-7 text-[#252932]" id="unread-count">0</p>
+              </article>
+              <article class="rounded-2xl border border-[#dfe3e9] bg-white px-4 py-3.5 sm:max-w-[200px]">
+                <p class="text-xs text-[#697386]">Con anexos</p>
+                <p class="mt-1 text-[25px] font-bold leading-7 text-[#252932]" id="attachment-count">0</p>
+              </article>
+            </section>
+
+            <section id="mailbox-section" aria-label="Mensajes recibidos" class="mt-4 rounded-2xl border border-[#dfe3e9] bg-white p-4 sm:p-5">
+              <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div class="inline-flex w-fit items-center rounded-xl bg-[#f1f2f4] p-1" role="tablist" aria-label="Buzones">
+                  <button type="button" role="tab" data-mailbox-tab="entrada" data-open-mailbox="entrada" aria-selected="true" class="rounded-lg bg-white px-4 py-2 text-xs font-semibold text-[#343b48] shadow-sm">Entrada<span id="entrada-tab-count-wrap">&nbsp;(<span id="inbox-tab-count">0</span>)</span></button>
+                  <button type="button" role="tab" data-mailbox-tab="salida" aria-selected="false" data-open-mailbox="salida" data-mailbox-nav="salida" class="rounded-lg px-4 py-2 text-xs text-[#697386] transition hover:text-[#343b48]">Salida<span id="salida-tab-count-wrap" class="hidden">&nbsp;(<span id="outbox-tab-count">0</span>)</span></button>
+                </div>
+                <label class="relative block w-full lg:max-w-[390px]">
+                  <span class="sr-only">Buscar en los mensajes</span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#87909e]"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.7" /><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
+                  <input id="message-search" type="search" placeholder="Buscar en mensajes" class="h-10 w-full rounded-lg border border-[#d6dbe3] bg-white pl-10 pr-3 text-sm outline-none transition placeholder:text-[#778092] focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10" />
+                </label>
+              </div>
+
+              <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <p id="results-count" class="text-xs text-[#697386]">Mostrando los mensajes más recientes</p>
+                <div class="relative">
+                  <button id="filter-toggle" type="button" aria-expanded="false" aria-controls="filter-menu" class="inline-flex h-9 items-center gap-2 rounded-lg border border-[#dfe3e9] bg-[#f7f8fa] px-3 text-xs font-semibold text-[#343b48] transition hover:bg-[#eef0f3]">
+                    Filtros
+                    <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" class="size-3.5"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                  </button>
+                  <div id="filter-menu" class="absolute right-0 top-11 z-10 hidden w-52 rounded-xl border border-[#dfe3e9] bg-white p-3 shadow-lg">
+                    <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-xs text-[#343b48] hover:bg-[#f7f8fa]"><input id="unread-filter" type="checkbox" class="size-4 accent-[#870000]" />Solo sin leer</label>
+                    <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-xs text-[#343b48] hover:bg-[#f7f8fa]"><input id="attachment-filter" type="checkbox" class="size-4 accent-[#870000]" />Con anexos</label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-3 overflow-x-auto">
+                <table class="w-full min-w-[700px] border-collapse text-left">
+                  <thead>
+                    <tr class="bg-[#f1f2f4] text-[10px] font-bold uppercase tracking-[0.04em] text-[#697386]">
+                      <th id="first-column-label" scope="col" class="rounded-l-lg px-4 py-3">Remitente</th>
+                      <th scope="col" class="px-4 py-3">Asunto</th>
+                      <th scope="col" class="px-4 py-3">Fecha</th>
+                      <th scope="col" class="px-4 py-3">Estado</th>
+                      <th scope="col" class="rounded-r-lg px-4 py-3 text-right">Anexos</th>
+                    </tr>
+                  </thead>
+                  <tbody id="message-list" class="divide-y divide-[#e1e5eb] text-sm">
+                  </tbody>
+                </table>
+                <div id="empty-state" class="hidden px-4 py-12 text-center">
+                  <p class="text-sm font-semibold text-[#343b48]">No encontramos mensajes</p>
+                  <p class="mt-1 text-xs text-[#697386]">Prueba con otra búsqueda o cambia los filtros.</p>
+                </div>
+              </div>
+
+              <div class="mt-3 flex flex-col gap-3 border-t border-[#e1e5eb] pt-3 text-xs text-[#697386] sm:flex-row sm:items-center sm:justify-between">
+                <span id="pagination-summary">0 de 0 mensajes</span>
+                <div class="flex items-center justify-end gap-3 font-semibold text-[#343b48]" aria-label="Paginación">
+                  <button id="previous-page" type="button" disabled aria-label="Página anterior" class="cursor-not-allowed text-[#bdc4ce]">‹</button>
+                  <span id="page-indicator" class="grid size-7 place-items-center rounded-lg bg-[#f1f2f4]">1</span>
+                  <button id="next-page" type="button" disabled aria-label="Página siguiente" class="cursor-not-allowed text-[#bdc4ce]">›</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
+
+      <div id="compose-dialog" class="fixed inset-0 z-40 hidden items-center justify-center bg-[#20242c]/40 p-4" role="presentation">
+        <section role="dialog" aria-modal="true" aria-labelledby="compose-title" class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#dfe3e9] bg-white shadow-2xl">
+          <header class="flex items-start justify-between gap-4 border-b border-[#e1e5eb] px-5 py-4 sm:px-7">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-[0.12em] text-[#870000]">Mensajería interna</p>
+              <h2 id="compose-title" class="mt-1 text-xl font-bold text-[#252932]">Nuevo mensaje</h2>
+              <p id="compose-from" class="mt-1 text-xs text-[#697386]"></p>
+            </div>
+            <button id="close-compose" type="button" aria-label="Cerrar redacción" class="grid size-9 shrink-0 place-items-center rounded-lg text-xl text-[#697386] hover:bg-[#f1f2f4]">&times;</button>
+          </header>
+          <form id="compose-form" class="space-y-4 px-5 py-5 sm:px-7">
+            <div id="to-recipient-group" class="relative">
+              <label for="to-recipient-input" class="mb-1.5 block text-sm font-semibold text-[#343b48]">Para <span class="text-[#870000]">*</span></label>
+              <div id="to-recipient-chips" class="flex min-h-11 flex-wrap items-center gap-2 rounded-xl border border-[#d6dbe3] px-2.5 py-2 focus-within:border-[#870000] focus-within:ring-4 focus-within:ring-[#870000]/10">
+                <button id="to-group-toggle" type="button" data-group-role="to" class="rounded-lg bg-[#f1f3f6] px-2.5 py-1.5 text-[11px] font-semibold text-[#596273] transition hover:bg-[#fff0f0] hover:text-[#870000]">+ Grupo</button>
+                <input id="to-recipient-input" type="text" autocomplete="off" aria-autocomplete="list" aria-controls="to-recipient-suggestions" placeholder="Buscar por nombre o correo" class="min-w-44 flex-1 border-0 bg-transparent text-sm outline-none placeholder:text-[#87909e]" />
+              </div>
+              <div id="to-recipient-suggestions" role="listbox" class="absolute left-0 right-0 top-full z-20 mt-1 hidden max-h-56 overflow-y-auto rounded-xl border border-[#dfe3e9] bg-white p-1 shadow-xl"></div>
+              <div id="to-group-suggestions" role="listbox" aria-label="Grupos de Para" class="absolute left-0 right-0 top-full z-20 mt-1 hidden max-h-56 overflow-y-auto rounded-xl border border-[#dfe3e9] bg-white p-1 shadow-xl"></div>
+              <p class="mt-1 text-[11px] text-[#778092]">Busca y selecciona usuarios activos de la institución. Puedes agregar varios.</p>
+            </div>
+
+            <div>
+              <button id="toggle-cc" type="button" aria-expanded="false" class="text-xs font-semibold text-[#870000] hover:underline">Agregar copia (CC)</button>
+              <div id="cc-recipient-section" class="relative mt-3 hidden">
+                <label for="cc-recipient-input" class="mb-1.5 block text-sm font-semibold text-[#343b48]">Copia (CC)</label>
+                <div id="cc-recipient-chips" class="flex min-h-11 flex-wrap items-center gap-2 rounded-xl border border-[#d6dbe3] px-2.5 py-2 focus-within:border-[#870000] focus-within:ring-4 focus-within:ring-[#870000]/10">
+                  <button id="cc-group-toggle" type="button" data-group-role="cc" class="rounded-lg bg-[#f1f3f6] px-2.5 py-1.5 text-[11px] font-semibold text-[#596273] transition hover:bg-[#fff0f0] hover:text-[#870000]">+ Grupo</button>
+                  <input id="cc-recipient-input" type="text" autocomplete="off" aria-autocomplete="list" aria-controls="cc-recipient-suggestions" placeholder="Buscar por nombre o correo" class="min-w-44 flex-1 border-0 bg-transparent text-sm outline-none placeholder:text-[#87909e]" />
+                </div>
+                <div id="cc-recipient-suggestions" role="listbox" class="absolute left-0 right-0 top-full z-20 mt-1 hidden max-h-56 overflow-y-auto rounded-xl border border-[#dfe3e9] bg-white p-1 shadow-xl"></div>
+                <div id="cc-group-suggestions" role="listbox" aria-label="Grupos de CC" class="absolute left-0 right-0 top-full z-20 mt-1 hidden max-h-56 overflow-y-auto rounded-xl border border-[#dfe3e9] bg-white p-1 shadow-xl"></div>
+              </div>
+            </div>
+
+            <div>
+              <label for="compose-subject" class="mb-1.5 block text-sm font-semibold text-[#343b48]">Asunto <span class="text-[#870000]">*</span></label>
+              <input id="compose-subject" type="text" maxlength="150" required placeholder="Escribe el asunto" class="h-11 w-full rounded-xl border border-[#d6dbe3] px-3 text-sm outline-none transition placeholder:text-[#87909e] focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10" />
+            </div>
+
+            <div>
+              <label for="compose-body" class="mb-1.5 block text-sm font-semibold text-[#343b48]">Mensaje <span class="text-[#870000]">*</span></label>
+              <textarea id="compose-body" rows="8" maxlength="10000" required placeholder="Escribe tu mensaje" class="w-full resize-y rounded-xl border border-[#d6dbe3] px-3 py-2.5 text-sm leading-6 outline-none transition placeholder:text-[#87909e] focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10"></textarea>
+              <p class="mt-1 text-right text-[11px] text-[#778092]"><span id="body-character-count">0</span> / 10000</p>
+            </div>
+
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="compose-attachments" class="inline-flex h-9 items-center gap-2 rounded-lg border border-[#dfe3e9] px-3 text-xs font-semibold text-[#343b48] transition hover:bg-[#f7f8fa]">
+                  <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4"><path d="m7.2 10.4 4.95-4.95a2.48 2.48 0 0 1 3.5 3.5l-6.72 6.72a4.1 4.1 0 0 1-5.8-5.8l6.72-6.72" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                  Adjuntar archivos
+                </label>
+                <input id="compose-attachments" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.csv,.docx,.xlsx,.pptx" class="sr-only" />
+                <p class="text-[11px] text-[#778092]">Hasta 5 archivos, 10 MB cada uno</p>
+              </div>
+              <ul id="compose-attachment-list" class="mt-2 hidden space-y-2" aria-label="Archivos adjuntos seleccionados"></ul>
+              <p class="mt-1 text-[10px] leading-4 text-[#87909e]">PDF, imágenes, texto, CSV, Word, Excel y PowerPoint.</p>
+            </div>
+
+            <p id="compose-error" role="alert" class="hidden rounded-xl border border-[#ffc5c5] bg-[#fff5f5] px-3 py-2.5 text-sm text-[#a40000]"></p>
+            <footer class="flex flex-col-reverse gap-2 border-t border-[#e1e5eb] pt-4 sm:flex-row sm:justify-end">
+              <button id="cancel-compose" type="button" class="h-10 rounded-xl border border-[#dfe3e9] px-4 text-sm font-semibold text-[#596273] transition hover:bg-[#f7f8fa]">Cancelar</button>
+              <button id="send-message-button" type="submit" class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#870000] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#700000] disabled:cursor-wait disabled:opacity-60">
+                <span>Enviar mensaje</span>
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4"><path d="M3 10h13m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </button>
+            </footer>
+          </form>
+        </section>
+      </div>
+      <div id="toast" role="status" aria-live="polite" class="pointer-events-none fixed bottom-5 left-1/2 z-30 hidden -translate-x-1/2 rounded-xl bg-[#343b48] px-4 py-3 text-sm font-medium text-white shadow-lg"></div>
+    </div>
+  </body>
+</html>
