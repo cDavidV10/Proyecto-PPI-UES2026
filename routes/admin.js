@@ -23,6 +23,11 @@ const extensionSchema = z.object({
   motivo: z.string().trim().max(250).optional().default(""),
 }).strict();
 const extensionStatusSchema = z.object({ activa: z.boolean() }).strict();
+const termSchema = z.object({
+  termino: z.string().trim().min(1).max(100).refine((value) => !/[\u0000-\u001f\u007f]/u.test(value)),
+  mascara: z.string().trim().min(1).max(100).refine((value) => !/[\u0000-\u001f\u007f]/u.test(value)),
+}).strict();
+const termStatusSchema = z.object({ activo: z.boolean() }).strict();
 
 function invalid(res, message) {
   return res.status(422).json({ message });
@@ -46,6 +51,22 @@ async function extensionExists(client, extension, exceptId) {
     [extension, exceptId ?? null],
   );
   return result.rowCount > 0;
+}
+
+async function termExists(client, term, exceptId) {
+  const result = await client.query(
+    `SELECT 1
+     FROM public.terminos_prohibidos
+     WHERE lower(termino) = lower($1)
+       AND ($2::bigint IS NULL OR id_termino <> $2::bigint)
+     LIMIT 1`,
+    [term, exceptId ?? null],
+  );
+  return result.rowCount > 0;
+}
+
+async function lockTerm(client, term) {
+  await client.query("SELECT pg_advisory_xact_lock(hashtext(lower($1))::bigint)", [term]);
 }
 
 admin.get("/extensiones", async (_req, res) => {
@@ -197,6 +218,153 @@ admin.delete("/extensiones/:id", async (req, res) => {
     if (client) await client.query("ROLLBACK").catch(() => {});
     console.error("No se pudo eliminar la extensión:", error.code ?? error.name ?? "Error");
     return res.status(503).json({ message: "No se pudo eliminar la extensión." });
+  } finally {
+    client?.release();
+  }
+});
+
+admin.get("/terminos", async (_req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT id_termino::text AS id_termino, termino, mascara, activo, fecha_creacion
+       FROM public.terminos_prohibidos
+       ORDER BY activo DESC, lower(termino), id_termino`,
+    );
+    return res.status(200).json({ items: result.rows });
+  } catch (error) {
+    console.error("No se pudieron cargar los términos prohibidos:", error.code ?? error.name ?? "Error");
+    return res.status(503).json({ message: "No se pudo cargar la lista de términos." });
+  }
+});
+
+admin.post("/terminos", async (req, res) => {
+  const parsed = termSchema.safeParse(req.body);
+  if (!parsed.success) return invalid(res, "Escribe un término de hasta 100 caracteres y una máscara válida.");
+
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    await lockTerm(client, parsed.data.termino);
+    if (await termExists(client, parsed.data.termino)) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ message: "Ese término ya está registrado, sin distinguir mayúsculas." });
+    }
+    const result = await client.query(
+      `INSERT INTO public.terminos_prohibidos (termino, mascara)
+       VALUES ($1, $2)
+       RETURNING id_termino::text AS id_termino, termino, mascara, activo`,
+      [parsed.data.termino, parsed.data.mascara],
+    );
+    await logAdminChange(client, req.authenticatedUser.id, "ADMIN_TERM_CREATE", `termino=${parsed.data.termino}`);
+    await client.query("COMMIT");
+    return res.status(201).json(result.rows[0]);
+  } catch (error) {
+    if (client) await client.query("ROLLBACK").catch(() => {});
+    if (error.code === "23505") return res.status(409).json({ message: "Ese término ya está registrado." });
+    console.error("No se pudo agregar el término:", error.code ?? error.name ?? "Error");
+    return res.status(503).json({ message: "No se pudo agregar el término." });
+  } finally {
+    client?.release();
+  }
+});
+
+admin.put("/terminos/:id", async (req, res) => {
+  const id = idSchema.safeParse(req.params.id);
+  const parsed = termSchema.safeParse(req.body);
+  if (!id.success || !parsed.success) return invalid(res, "Revisa el identificador, el término y la máscara.");
+
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    await lockTerm(client, parsed.data.termino);
+    if (await termExists(client, parsed.data.termino, id.data)) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ message: "Ya existe otro término igual, sin distinguir mayúsculas." });
+    }
+    const result = await client.query(
+      `UPDATE public.terminos_prohibidos
+       SET termino = $2, mascara = $3
+       WHERE id_termino = $1
+       RETURNING id_termino::text AS id_termino, termino, mascara, activo`,
+      [id.data, parsed.data.termino, parsed.data.mascara],
+    );
+    if (result.rowCount !== 1) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ message: "No se encontró ese término." });
+    }
+    await logAdminChange(client, req.authenticatedUser.id, "ADMIN_TERM_UPDATE", `termino=${parsed.data.termino}`);
+    await client.query("COMMIT");
+    return res.status(200).json(result.rows[0]);
+  } catch (error) {
+    if (client) await client.query("ROLLBACK").catch(() => {});
+    if (error.code === "23505") return res.status(409).json({ message: "Ya existe otro término igual." });
+    console.error("No se pudo actualizar el término:", error.code ?? error.name ?? "Error");
+    return res.status(503).json({ message: "No se pudo actualizar el término." });
+  } finally {
+    client?.release();
+  }
+});
+
+admin.patch("/terminos/:id/estado", async (req, res) => {
+  const id = idSchema.safeParse(req.params.id);
+  const parsed = termStatusSchema.safeParse(req.body);
+  if (!id.success || !parsed.success) return invalid(res, "La solicitud para cambiar el estado no es válida.");
+
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const result = await client.query(
+      `UPDATE public.terminos_prohibidos
+       SET activo = $2
+       WHERE id_termino = $1
+       RETURNING id_termino::text AS id_termino, termino, mascara, activo`,
+      [id.data, parsed.data.activo],
+    );
+    if (result.rowCount !== 1) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ message: "No se encontró ese término." });
+    }
+    const item = result.rows[0];
+    await logAdminChange(client, req.authenticatedUser.id, "ADMIN_TERM_STATUS", `termino=${item.termino}; activo=${item.activo}`);
+    await client.query("COMMIT");
+    return res.status(200).json(item);
+  } catch (error) {
+    if (client) await client.query("ROLLBACK").catch(() => {});
+    console.error("No se pudo cambiar el estado del término:", error.code ?? error.name ?? "Error");
+    return res.status(503).json({ message: "No se pudo cambiar el estado del término." });
+  } finally {
+    client?.release();
+  }
+});
+
+admin.delete("/terminos/:id", async (req, res) => {
+  const id = idSchema.safeParse(req.params.id);
+  if (!id.success) return invalid(res, "El identificador del término no es válido.");
+
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const result = await client.query(
+      `DELETE FROM public.terminos_prohibidos
+       WHERE id_termino = $1
+       RETURNING termino`,
+      [id.data],
+    );
+    if (result.rowCount !== 1) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ message: "No se encontró ese término." });
+    }
+    await logAdminChange(client, req.authenticatedUser.id, "ADMIN_TERM_DELETE", `termino=${result.rows[0].termino}`);
+    await client.query("COMMIT");
+    return res.status(204).end();
+  } catch (error) {
+    if (client) await client.query("ROLLBACK").catch(() => {});
+    console.error("No se pudo eliminar el término:", error.code ?? error.name ?? "Error");
+    return res.status(503).json({ message: "No se pudo eliminar el término." });
   } finally {
     client?.release();
   }

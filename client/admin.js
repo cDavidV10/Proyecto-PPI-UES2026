@@ -4,8 +4,12 @@ const adminError = document.querySelector("#admin-error");
 const extensionDialog = document.querySelector("#extension-dialog");
 const extensionForm = document.querySelector("#extension-form");
 const extensionFormError = document.querySelector("#extension-form-error");
+const termDialog = document.querySelector("#term-dialog");
+const termForm = document.querySelector("#term-form");
+const termFormError = document.querySelector("#term-form-error");
 const adminToast = document.querySelector("#admin-toast");
 let editingExtension;
+let editingTerm;
 let toastTimer;
 
 function initials(value) {
@@ -49,6 +53,11 @@ function setExtensionError(message) {
   extensionFormError.classList.toggle("hidden", !message);
 }
 
+function setTermError(message) {
+  termFormError.textContent = message;
+  termFormError.classList.toggle("hidden", !message);
+}
+
 function setCount(elementId, value, singular, plural) {
   const count = Number(value) || 0;
   document.querySelector(`#${elementId}`).textContent = `${count} ${count === 1 ? singular : plural}`;
@@ -80,17 +89,17 @@ function renderExtensions(items) {
     actions.className = "flex justify-end gap-1.5";
     const edit = document.createElement("button");
     edit.type = "button";
-    edit.className = "rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-[#596273] hover:bg-[#f1f3f6]";
+    edit.className = "cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-[#596273] hover:bg-[#f1f3f6]";
     edit.textContent = "Editar";
     edit.addEventListener("click", () => openExtensionDialog(item));
     const toggle = document.createElement("button");
     toggle.type = "button";
-    toggle.className = "rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-[#870000] hover:bg-[#fff0f0]";
+    toggle.className = "cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-[#870000] hover:bg-[#fff0f0]";
     toggle.textContent = item.activa ? "Desactivar" : "Activar";
     toggle.addEventListener("click", () => changeExtensionStatus(item));
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.className = "rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-[#697386] hover:bg-[#fff0f0] hover:text-[#870000]";
+    remove.className = "cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-[#697386] hover:bg-[#fff0f0] hover:text-[#870000]";
     remove.textContent = "Eliminar";
     remove.addEventListener("click", () => deleteExtension(item));
     actions.append(edit, toggle, remove);
@@ -135,30 +144,94 @@ async function deleteExtension(item) {
   }
 }
 
+async function changeTermStatus(item) {
+  try {
+    await apiRequest(`/api/v1/admin/terminos/${encodeURIComponent(item.id_termino)}/estado`, {
+      method: "PATCH",
+      body: JSON.stringify({ activo: !item.activo }),
+    });
+    showToast(item.activo ? "Término desactivado." : "Término activado.");
+    await loadAdminPanel();
+  } catch (error) {
+    showToast(error.message ?? "No se pudo cambiar el estado del término.");
+  }
+}
+
+async function deleteTerm(item) {
+  if (!window.confirm(`¿Eliminar el término «${item.termino}»?`)) return;
+  try {
+    await apiRequest(`/api/v1/admin/terminos/${encodeURIComponent(item.id_termino)}`, { method: "DELETE" });
+    showToast("Término eliminado.");
+    await loadAdminPanel();
+  } catch (error) {
+    showToast(error.message ?? "No se pudo eliminar el término.");
+  }
+}
+
 function renderTerms(items) {
   termRows.replaceChildren();
   document.querySelector("#term-empty").classList.toggle("hidden", items.length > 0);
   for (const item of items) {
     const row = document.createElement("div");
-    row.className = "flex items-center justify-between gap-4 py-3";
-    const term = document.createElement("span");
-    term.className = "min-w-0 truncate text-xs font-semibold text-[#343b48]";
+    row.className = "flex flex-wrap items-center justify-between gap-3 py-3";
+    const details = document.createElement("div");
+    details.className = "min-w-0 flex-1";
+    const term = document.createElement("p");
+    term.className = "truncate text-xs font-semibold text-[#343b48]";
     term.textContent = item.termino;
     const mask = document.createElement("span");
-    mask.className = "shrink-0 rounded-lg bg-[#f7f8fa] px-2.5 py-1 text-[10px] text-[#697386]";
-    mask.textContent = item.activo ? `Se reemplaza por ${item.mascara}` : "Inactivo";
-    row.append(term, mask);
+    mask.className = "mt-1 block truncate text-[10px] text-[#697386]";
+    mask.textContent = `Se reemplaza por ${item.mascara}`;
+    details.append(term, mask);
+
+    const controls = document.createElement("div");
+    controls.className = "flex shrink-0 items-center gap-1.5";
+    const status = document.createElement("span");
+    status.className = item.activo
+      ? "rounded-full bg-[#edf7ef] px-2.5 py-1 text-[10px] font-semibold text-[#28743a]"
+      : "rounded-full bg-[#f1f3f6] px-2.5 py-1 text-[10px] font-semibold text-[#697386]";
+    status.textContent = item.activo ? "Activo" : "Inactivo";
+
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "cursor-pointer rounded-lg px-2 py-1.5 text-[11px] font-semibold text-[#596273] hover:bg-[#f1f3f6]";
+    edit.textContent = "Editar";
+    edit.addEventListener("click", () => openTermDialog(item));
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "cursor-pointer rounded-lg px-2 py-1.5 text-[11px] font-semibold text-[#870000] hover:bg-[#fff0f0]";
+    toggle.textContent = item.activo ? "Desactivar" : "Activar";
+    toggle.addEventListener("click", () => changeTermStatus(item));
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "cursor-pointer rounded-lg px-2 py-1.5 text-[11px] font-semibold text-[#697386] hover:bg-[#fff0f0] hover:text-[#870000]";
+    remove.textContent = "Eliminar";
+    remove.addEventListener("click", () => deleteTerm(item));
+    controls.append(status, edit, toggle, remove);
+    row.append(details, controls);
     termRows.append(row);
   }
+}
+
+function openTermDialog(item) {
+  editingTerm = item ?? null;
+  document.querySelector("#term-dialog-title").textContent = item ? "Editar término" : "Agregar término";
+  document.querySelector("#term-value").value = item?.termino ?? "";
+  document.querySelector("#term-mask").value = item?.mascara ?? "****";
+  document.querySelector("#save-term").textContent = item ? "Guardar cambios" : "Agregar término";
+  setTermError("");
+  termDialog.showModal();
+  document.querySelector("#term-value").focus();
 }
 
 async function loadAdminPanel() {
   const status = document.querySelector("#admin-status");
   try {
-    const [{ user }, dashboard, extensions] = await Promise.all([
+    const [{ user }, dashboard, extensions, terms] = await Promise.all([
       apiRequest("/api/v1/auth/session"),
       apiRequest("/api/v1/admin/resumen"),
       apiRequest("/api/v1/admin/extensiones"),
+      apiRequest("/api/v1/admin/terminos"),
     ]);
     document.querySelector("#user-name").textContent = user.name;
     document.querySelector("#user-role").textContent = "Administrador";
@@ -175,7 +248,7 @@ async function loadAdminPanel() {
     document.querySelector("#configuration-ssl").textContent = dashboard.entorno.sslPostgres;
     document.querySelector("#configuration-users").textContent = summary.usuarios_activos;
     renderExtensions(extensions.items);
-    renderTerms(dashboard.terminos);
+    renderTerms(terms.items);
     status.textContent = "Información actualizada";
     adminError.classList.add("hidden");
   } catch (error) {
@@ -191,6 +264,14 @@ document.querySelectorAll("[data-close-extension-dialog]").forEach((button) => {
 });
 extensionDialog.addEventListener("click", (event) => {
   if (event.target === extensionDialog) extensionDialog.close();
+});
+
+document.querySelector("#add-term").addEventListener("click", () => openTermDialog());
+document.querySelectorAll("[data-close-term-dialog]").forEach((button) => {
+  button.addEventListener("click", () => termDialog.close());
+});
+termDialog.addEventListener("click", (event) => {
+  if (event.target === termDialog) termDialog.close();
 });
 
 extensionForm.addEventListener("submit", async (event) => {
@@ -216,6 +297,35 @@ extensionForm.addEventListener("submit", async (event) => {
     await loadAdminPanel();
   } catch (error) {
     setExtensionError(error.message ?? "No se pudo guardar la extensión.");
+  } finally {
+    saveButton.disabled = false;
+  }
+});
+
+termForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const saveButton = document.querySelector("#save-term");
+  const payload = {
+    termino: document.querySelector("#term-value").value.trim(),
+    mascara: document.querySelector("#term-mask").value.trim(),
+  };
+  const route = editingTerm
+    ? `/api/v1/admin/terminos/${encodeURIComponent(editingTerm.id_termino)}`
+    : "/api/v1/admin/terminos";
+  saveButton.disabled = true;
+  setTermError("");
+  try {
+    await apiRequest(route, {
+      method: editingTerm ? "PUT" : "POST",
+      body: JSON.stringify(payload),
+    });
+    const wasEditing = Boolean(editingTerm);
+    termDialog.close();
+    editingTerm = null;
+    showToast(wasEditing ? "Término actualizado." : "Término agregado.");
+    await loadAdminPanel();
+  } catch (error) {
+    setTermError(error.message ?? "No se pudo guardar el término.");
   } finally {
     saveButton.disabled = false;
   }
