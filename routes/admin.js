@@ -28,6 +28,12 @@ const termSchema = z.object({
   mascara: z.string().trim().min(1).max(100).refine((value) => !/[\u0000-\u001f\u007f]/u.test(value)),
 }).strict();
 const termStatusSchema = z.object({ activo: z.boolean() }).strict();
+const reportDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+});
+const reportQuerySchema = z.object({ desde: reportDateSchema, hasta: reportDateSchema }).strict();
 
 function invalid(res, message) {
   return res.status(422).json({ message });
@@ -370,6 +376,90 @@ admin.delete("/terminos/:id", async (req, res) => {
   }
 });
 
+admin.get("/reportes", async (req, res) => {
+  const parsed = reportQuerySchema.safeParse(req.query);
+  if (!parsed.success) return invalid(res, "Selecciona fechas válidas para generar el reporte.");
+
+  const start = Date.parse(`${parsed.data.desde}T00:00:00Z`);
+  const end = Date.parse(`${parsed.data.hasta}T00:00:00Z`);
+  if (end < start) return invalid(res, "La fecha final debe ser igual o posterior a la fecha inicial.");
+  if ((end - start) / 86_400_000 > 365) return invalid(res, "El período máximo del reporte es de 366 días.");
+
+  try {
+    const [summaryResult, dailyResult, rejectedResult] = await Promise.all([
+      pool.query(
+        `SELECT
+           (SELECT COUNT(*)::int FROM public.mensajes
+            WHERE es_notificacion_externa = FALSE
+              AND fecha_envio >= ($1::date::timestamp AT TIME ZONE 'America/El_Salvador')
+              AND fecha_envio < (($2::date + 1)::timestamp AT TIME ZONE 'America/El_Salvador')) AS mensajes_enviados,
+           (SELECT COUNT(*)::int FROM public.adjuntos
+            WHERE estado_seguridad = 'RECHAZADO'
+              AND fecha_registro >= ($1::date::timestamp AT TIME ZONE 'America/El_Salvador')
+              AND fecha_registro < (($2::date + 1)::timestamp AT TIME ZONE 'America/El_Salvador')) AS adjuntos_rechazados`,
+        [parsed.data.desde, parsed.data.hasta],
+      ),
+      pool.query(
+        `WITH dias AS (
+           SELECT generate_series($1::date::timestamp, $2::date::timestamp, INTERVAL '1 day')::date AS fecha
+         ), mensajes_diarios AS (
+           SELECT (m.fecha_envio AT TIME ZONE 'America/El_Salvador')::date AS fecha,
+                  COUNT(*)::int AS cantidad
+           FROM public.mensajes m
+           WHERE m.es_notificacion_externa = FALSE
+             AND m.fecha_envio >= ($1::date::timestamp AT TIME ZONE 'America/El_Salvador')
+             AND m.fecha_envio < (($2::date + 1)::timestamp AT TIME ZONE 'America/El_Salvador')
+           GROUP BY 1
+         ), adjuntos_diarios AS (
+           SELECT (a.fecha_registro AT TIME ZONE 'America/El_Salvador')::date AS fecha,
+                  COUNT(*)::int AS cantidad
+           FROM public.adjuntos a
+           WHERE a.estado_seguridad = 'RECHAZADO'
+             AND a.fecha_registro >= ($1::date::timestamp AT TIME ZONE 'America/El_Salvador')
+             AND a.fecha_registro < (($2::date + 1)::timestamp AT TIME ZONE 'America/El_Salvador')
+           GROUP BY 1
+         )
+         SELECT to_char(d.fecha, 'YYYY-MM-DD') AS fecha,
+                COALESCE(m.cantidad, 0) AS mensajes_enviados,
+                COALESCE(a.cantidad, 0) AS adjuntos_rechazados
+         FROM dias d
+         LEFT JOIN mensajes_diarios m USING (fecha)
+         LEFT JOIN adjuntos_diarios a USING (fecha)
+         ORDER BY d.fecha`,
+        [parsed.data.desde, parsed.data.hasta],
+      ),
+      pool.query(
+        `SELECT a.fecha_registro,
+                a.nombre_original,
+                a.extension,
+                a.tamano_bytes::text AS tamano_bytes,
+                COALESCE(u.nombre_completo, m.origen_sistema_externo, 'Sistema externo') AS remitente
+         FROM public.adjuntos a
+         JOIN public.mensajes m ON m.id_mensaje = a.id_mensaje
+         LEFT JOIN public.usuarios u ON u.id_usuario = m.id_remitente_usuario
+         WHERE a.estado_seguridad = 'RECHAZADO'
+           AND a.fecha_registro >= ($1::date::timestamp AT TIME ZONE 'America/El_Salvador')
+           AND a.fecha_registro < (($2::date + 1)::timestamp AT TIME ZONE 'America/El_Salvador')
+         ORDER BY a.fecha_registro DESC, a.id_adjunto DESC
+         LIMIT 100`,
+        [parsed.data.desde, parsed.data.hasta],
+      ),
+    ]);
+
+    return res.status(200).json({
+      desde: parsed.data.desde,
+      hasta: parsed.data.hasta,
+      resumen: summaryResult.rows[0],
+      actividad_diaria: dailyResult.rows,
+      archivos_rechazados: rejectedResult.rows,
+      limite_archivos: 100,
+    });
+  } catch (error) {
+    console.error("No se pudo generar el reporte administrativo:", error.code ?? error.name ?? "Error");
+    return res.status(503).json({ message: "No se pudo generar el reporte. Intenta de nuevo." });
+  }
+});
+
 admin.get("/resumen", async (_req, res) => {
   try {
     const [statsResult, extensionsResult, termsResult] = await Promise.all([
@@ -378,7 +468,9 @@ admin.get("/resumen", async (_req, res) => {
            (SELECT COUNT(*)::int FROM public.extensiones_prohibidas WHERE activa = TRUE) AS extensiones_bloqueadas,
            (SELECT COUNT(*)::int FROM public.terminos_prohibidos WHERE activo = TRUE) AS terminos_activos,
            (SELECT COUNT(*)::int FROM public.mensajes
-            WHERE es_notificacion_externa = FALSE AND fecha_envio >= date_trunc('day', NOW())) AS mensajes_hoy,
+            WHERE es_notificacion_externa = FALSE
+              AND fecha_envio >= (date_trunc('day', NOW() AT TIME ZONE 'America/El_Salvador') AT TIME ZONE 'America/El_Salvador')
+              AND fecha_envio < ((date_trunc('day', NOW() AT TIME ZONE 'America/El_Salvador') + INTERVAL '1 day') AT TIME ZONE 'America/El_Salvador')) AS mensajes_hoy,
            (SELECT COUNT(*)::int FROM public.adjuntos WHERE estado_seguridad = 'RECHAZADO') AS adjuntos_rechazados`,
       ),
       pool.query(

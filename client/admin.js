@@ -7,10 +7,17 @@ const extensionFormError = document.querySelector("#extension-form-error");
 const termDialog = document.querySelector("#term-dialog");
 const termForm = document.querySelector("#term-form");
 const termFormError = document.querySelector("#term-form-error");
+const reportForm = document.querySelector("#report-filters");
+const reportFrom = document.querySelector("#report-from");
+const reportTo = document.querySelector("#report-to");
+const reportError = document.querySelector("#report-error");
+const downloadReportButton = document.querySelector("#download-report");
 const adminToast = document.querySelector("#admin-toast");
 let editingExtension;
 let editingTerm;
 let toastTimer;
+let currentReport;
+let reportRequestId = 0;
 
 function initials(value) {
   return String(value ?? "Administrador")
@@ -224,8 +231,117 @@ function openTermDialog(item) {
   document.querySelector("#term-value").focus();
 }
 
+function dateInputValue(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function initializeReportRange() {
+  if (reportFrom.value && reportTo.value) return;
+  const today = new Date();
+  reportTo.value = dateInputValue(today);
+  today.setDate(today.getDate() - 6);
+  reportFrom.value = dateInputValue(today);
+}
+
+function formatReportDay(value) {
+  const [year, month, day] = String(value).split("-").map(Number);
+  return new Intl.DateTimeFormat("es-SV", { dateStyle: "medium", timeZone: "America/El_Salvador" })
+    .format(new Date(year, month - 1, day, 12));
+}
+
+function formatReportTimestamp(value) {
+  return new Intl.DateTimeFormat("es-SV", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "America/El_Salvador",
+  }).format(new Date(value));
+}
+
+function formatFileSize(value) {
+  const bytes = Number(value);
+  if (!Number.isFinite(bytes)) return "—";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1_048_576) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1_048_576).toFixed(1)} MB`;
+}
+
+function appendReportCell(row, value, className = "px-3 py-2.5 text-[#596273]") {
+  const cell = document.createElement("td");
+  cell.className = className;
+  cell.textContent = String(value ?? "—");
+  row.append(cell);
+}
+
+function renderReports(report) {
+  document.querySelector("#report-messages").textContent = report.resumen.mensajes_enviados;
+  document.querySelector("#report-rejected").textContent = report.resumen.adjuntos_rechazados;
+
+  const dailyRows = document.querySelector("#report-daily-rows");
+  dailyRows.replaceChildren();
+  for (const item of report.actividad_diaria) {
+    const row = document.createElement("tr");
+    appendReportCell(row, formatReportDay(item.fecha), "px-3 py-2.5 font-medium text-[#343b48]");
+    appendReportCell(row, item.mensajes_enviados);
+    appendReportCell(row, item.adjuntos_rechazados);
+    dailyRows.append(row);
+  }
+  document.querySelector("#report-daily-empty").classList.toggle("hidden", report.actividad_diaria.length > 0);
+
+  const rejectedRows = document.querySelector("#report-rejected-rows");
+  rejectedRows.replaceChildren();
+  for (const item of report.archivos_rechazados) {
+    const row = document.createElement("tr");
+    appendReportCell(row, formatReportTimestamp(item.fecha_registro));
+    appendReportCell(row, item.remitente);
+    const fileCell = document.createElement("td");
+    fileCell.className = "max-w-64 px-3 py-2.5";
+    const fileName = document.createElement("span");
+    fileName.className = "block truncate font-medium text-[#343b48]";
+    fileName.textContent = item.nombre_original;
+    const extension = document.createElement("span");
+    extension.className = "mt-0.5 block text-[10px] uppercase text-[#778092]";
+    extension.textContent = item.extension;
+    fileCell.append(fileName, extension);
+    row.append(fileCell);
+    appendReportCell(row, formatFileSize(item.tamano_bytes));
+    rejectedRows.append(row);
+  }
+  document.querySelector("#report-rejected-empty").classList.toggle("hidden", report.archivos_rechazados.length > 0);
+  document.querySelector("#report-rejected-limit").classList.toggle("hidden", report.archivos_rechazados.length < report.limite_archivos);
+}
+
+async function loadReports() {
+  const requestId = ++reportRequestId;
+  const query = new URLSearchParams({ desde: reportFrom.value, hasta: reportTo.value });
+  downloadReportButton.disabled = true;
+  reportError.classList.add("hidden");
+  try {
+    const report = await apiRequest(`/api/v1/admin/reportes?${query.toString()}`);
+    if (requestId !== reportRequestId) return;
+    currentReport = report;
+    renderReports(report);
+    downloadReportButton.disabled = false;
+  } catch (error) {
+    if (requestId !== reportRequestId) return;
+    currentReport = null;
+    document.querySelector("#report-messages").textContent = "—";
+    document.querySelector("#report-rejected").textContent = "—";
+    document.querySelector("#report-daily-rows").replaceChildren();
+    document.querySelector("#report-rejected-rows").replaceChildren();
+    document.querySelector("#report-daily-empty").classList.remove("hidden");
+    document.querySelector("#report-rejected-empty").classList.remove("hidden");
+    document.querySelector("#report-rejected-limit").classList.add("hidden");
+    reportError.textContent = error.message ?? "No se pudo generar el reporte.";
+    reportError.classList.remove("hidden");
+  }
+}
+
 async function loadAdminPanel() {
   const status = document.querySelector("#admin-status");
+  initializeReportRange();
   try {
     const [{ user }, dashboard, extensions, terms] = await Promise.all([
       apiRequest("/api/v1/auth/session"),
@@ -241,10 +357,9 @@ async function loadAdminPanel() {
     setCount("extension-count", summary.extensiones_bloqueadas, "tipo activo", "tipos activos");
     setCount("term-count", summary.terminos_activos, "término activo", "términos activos");
     setCount("message-count", summary.mensajes_hoy, "mensaje hoy", "mensajes hoy");
-    document.querySelector("#report-messages").textContent = summary.mensajes_hoy;
-    document.querySelector("#report-rejected").textContent = summary.adjuntos_rechazados;
     renderExtensions(extensions.items);
     renderTerms(terms.items);
+    await loadReports();
     status.textContent = "Información actualizada";
     adminError.classList.add("hidden");
   } catch (error) {
@@ -268,6 +383,30 @@ document.querySelectorAll("[data-close-term-dialog]").forEach((button) => {
 });
 termDialog.addEventListener("click", (event) => {
   if (event.target === termDialog) termDialog.close();
+});
+
+reportForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  await loadReports();
+});
+
+downloadReportButton.addEventListener("click", () => {
+  if (!currentReport) return;
+  const escapeCsv = (value) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+  const lines = [
+    ["Fecha", "Mensajes enviados", "Archivos rechazados"],
+    ...currentReport.actividad_diaria.map((item) => [item.fecha, item.mensajes_enviados, item.adjuntos_rechazados]),
+  ];
+  const csv = `\uFEFF${lines.map((line) => line.map(escapeCsv).join(",")).join("\r\n")}`;
+  const file = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `reporte_${currentReport.desde}_${currentReport.hasta}.csv`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 extensionForm.addEventListener("submit", async (event) => {
