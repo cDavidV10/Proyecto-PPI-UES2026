@@ -10,9 +10,9 @@
     <script src="/realtime.js" defer></script>
     <script src="/chat.js" defer></script>
   </head>
-  <body class="min-h-screen bg-[#f7f8fa] font-sans text-[#252932] antialiased">
-    <div class="flex min-h-screen flex-col">
-      <header class="sticky top-0 z-20 border-b border-[#e1e5eb] bg-white">
+  <body class="h-dvh overflow-hidden bg-[#f7f8fa] font-sans text-[#252932] antialiased">
+    <div class="flex h-full flex-col overflow-hidden">
+      <header class="sticky top-0 z-20 shrink-0 border-b border-[#e1e5eb] bg-white">
         <div class="flex h-[68px] items-center gap-4 px-4 sm:px-6">
           <a href="/bandeja" class="flex shrink-0 items-center gap-3" aria-label="Mensajería UES, bandeja de entrada">
             <span class="grid size-10 place-items-center rounded-xl bg-[#343b48] text-white"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5"><path d="M4 5h16v12H9l-5 3V5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
@@ -38,21 +38,21 @@
         </nav>
       </header>
 
-      <main class="flex flex-1 flex-col px-3 py-4 sm:px-5 sm:py-6">
-        <div class="mx-auto flex w-full max-w-[1440px] flex-1 flex-col">
-          <div class="mb-4 flex flex-wrap items-end justify-between gap-3 px-1">
+      <main class="flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-4 sm:px-5 sm:py-6">
+        <div class="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col">
+          <div class="mb-4 flex shrink-0 flex-wrap items-end justify-between gap-3 px-1">
             <div><h1 class="text-2xl font-bold tracking-tight text-[#252932]">Chat</h1><p class="mt-1 text-sm text-[#697386]">Conversaciones directas y con tus grupos.</p></div>
             <div class="flex flex-wrap items-center gap-2"><span id="chat-connection-status" role="status" class="inline-flex items-center gap-1.5 px-2 text-[10px] text-[#778092]"><span id="chat-connection-dot" class="size-1.5 rounded-full bg-[#d5a900]"></span><span id="chat-connection-label">Conectando</span></span><a href="/contactos" class="rounded-lg border border-[#dfe3e9] bg-white px-3 py-2 text-xs font-semibold text-[#343b48] hover:bg-[#f7f8fa]">Nuevo chat</a><a href="/grupos" class="rounded-lg border border-[#dfe3e9] bg-white px-3 py-2 text-xs font-semibold text-[#343b48] hover:bg-[#f7f8fa]">Ver grupos</a></div>
           </div>
 
-          <section class="grid min-h-[min(76vh,760px)] flex-1 overflow-hidden rounded-2xl border border-[#dfe3e9] bg-white shadow-sm lg:grid-cols-[320px_minmax(0,1fr)]">
-            <aside id="chat-sidebar" class="flex min-h-[72vh] flex-col border-b border-[#e1e5eb] lg:min-h-0 lg:border-b-0 lg:border-r">
+          <section class="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-[#dfe3e9] bg-white shadow-sm lg:grid-cols-[320px_minmax(0,1fr)]">
+            <aside id="chat-sidebar" class="flex min-h-0 flex-col border-b border-[#e1e5eb] lg:border-b-0 lg:border-r">
               <div class="border-b border-[#e1e5eb] p-4">
                 <div class="flex items-center justify-between gap-2"><h2 class="text-sm font-bold text-[#343b48]">Conversaciones</h2><button id="refresh-chats" type="button" class="rounded-md px-2 py-1 text-xs font-semibold text-[#870000] hover:bg-[#fff0f0]">Actualizar</button></div>
                 <label class="mt-3 block"><span class="sr-only">Filtrar conversaciones</span><input id="chat-search" type="search" placeholder="Buscar conversación" class="h-10 w-full rounded-xl border border-[#dfe3e9] px-3 text-sm outline-none placeholder:text-[#87909e] focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10" /></label>
                 <p id="chat-list-status" role="status" class="mt-2 min-h-4 text-[11px] text-[#778092]"></p>
               </div>
-              <div id="conversation-list" class="min-h-0 flex-1 overflow-y-auto p-2"></div>
+              <div id="conversation-list" class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"></div>
               <div id="conversation-empty" class="hidden px-5 py-10 text-center"><p class="text-sm font-semibold text-[#343b48]">Aún no tienes chats</p><p class="mt-1 text-xs leading-5 text-[#697386]">Inicia una conversación desde tus contactos o desde un grupo.</p><a href="/contactos" class="mt-4 inline-block text-xs font-semibold text-[#870000] hover:underline">Ir a contactos</a></div>
             </aside>
 
@@ -60,19 +60,19 @@
               <div><span class="mx-auto grid size-14 place-items-center rounded-full bg-[#fff0f0] text-[#870000]"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-7"><path d="M4 5h16v12H9l-5 3V5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><h2 class="mt-4 text-lg font-bold text-[#343b48]">Tus mensajes, en una conversación</h2><p class="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#697386]">Elige un chat o empieza uno desde un contacto o grupo para seguir la conversación aquí.</p></div>
             </section>
 
-            <section id="chat-panel" class="hidden min-h-[72vh] min-w-0 flex-col lg:min-h-0" aria-label="Conversación">
-              <header class="flex items-center gap-3 border-b border-[#e1e5eb] px-4 py-3 sm:px-6">
+            <section id="chat-panel" class="hidden min-h-0 min-w-0 flex-col overflow-hidden" aria-label="Conversación">
+              <header class="flex shrink-0 items-center gap-3 border-b border-[#e1e5eb] px-4 py-3 sm:px-6">
                 <button id="back-to-chat-list" type="button" class="grid size-9 shrink-0 place-items-center rounded-lg text-lg text-[#697386] hover:bg-[#f1f3f6] lg:hidden" aria-label="Volver a conversaciones">‹</button>
                 <span id="conversation-avatar" class="grid size-10 shrink-0 place-items-center rounded-full bg-[#fff0f0] text-xs font-bold text-[#870000]">C</span>
                 <div class="min-w-0 flex-1"><h2 id="conversation-title" class="truncate text-sm font-bold text-[#252932]"></h2><p id="conversation-subtitle" class="mt-0.5 truncate text-[11px] text-[#778092]"></p></div>
                 <span id="conversation-kind" class="rounded-full bg-[#f1f3f6] px-2.5 py-1 text-[10px] font-semibold text-[#596273]"></span>
               </header>
-              <div id="chat-history" class="flex min-h-0 flex-1 flex-col overflow-y-auto bg-[#fbfcfd] px-4 py-5 sm:px-6">
+              <div id="chat-history" class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-[#fbfcfd] px-4 py-5 sm:px-6">
                 <button id="load-older-messages" type="button" class="mx-auto mb-4 hidden rounded-lg px-3 py-2 text-xs font-semibold text-[#870000] hover:bg-[#fff0f0]">Cargar mensajes anteriores</button>
                 <div id="chat-messages" class="mt-auto space-y-3"></div>
                 <div id="chat-history-empty" class="my-auto hidden py-12 text-center"><p class="text-sm font-semibold text-[#343b48]">Esta conversación está lista</p><p class="mt-1 text-xs text-[#697386]">Envía un mensaje para comenzar.</p></div>
               </div>
-              <form id="chat-form" class="border-t border-[#e1e5eb] bg-white p-3 sm:p-4">
+              <form id="chat-form" class="shrink-0 border-t border-[#e1e5eb] bg-white p-3 sm:p-4">
                 <label for="chat-input" class="sr-only">Escribe un mensaje</label>
                 <div class="flex items-end gap-2 rounded-2xl border border-[#dfe3e9] bg-white p-2 focus-within:border-[#870000] focus-within:ring-4 focus-within:ring-[#870000]/10">
                   <textarea id="chat-input" rows="1" maxlength="10000" placeholder="Escribe un mensaje…" class="max-h-36 min-h-10 flex-1 resize-y border-0 bg-transparent px-2 py-2 text-sm leading-5 outline-none placeholder:text-[#87909e]"></textarea>
