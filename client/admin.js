@@ -243,10 +243,6 @@ async function loadAdminPanel() {
     setCount("message-count", summary.mensajes_hoy, "mensaje hoy", "mensajes hoy");
     document.querySelector("#report-messages").textContent = summary.mensajes_hoy;
     document.querySelector("#report-rejected").textContent = summary.adjuntos_rechazados;
-    document.querySelector("#environment-label").textContent = dashboard.entorno.aplicacion;
-    document.querySelector("#configuration-environment").textContent = dashboard.entorno.aplicacion;
-    document.querySelector("#configuration-ssl").textContent = dashboard.entorno.sslPostgres;
-    document.querySelector("#configuration-users").textContent = summary.usuarios_activos;
     renderExtensions(extensions.items);
     renderTerms(terms.items);
     status.textContent = "Información actualizada";

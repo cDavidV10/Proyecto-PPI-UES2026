@@ -375,7 +375,6 @@ admin.get("/resumen", async (_req, res) => {
     const [statsResult, extensionsResult, termsResult] = await Promise.all([
       pool.query(
         `SELECT
-           (SELECT COUNT(*)::int FROM public.usuarios WHERE activo = TRUE) AS usuarios_activos,
            (SELECT COUNT(*)::int FROM public.extensiones_prohibidas WHERE activa = TRUE) AS extensiones_bloqueadas,
            (SELECT COUNT(*)::int FROM public.terminos_prohibidos WHERE activo = TRUE) AS terminos_activos,
            (SELECT COUNT(*)::int FROM public.mensajes
@@ -400,10 +399,6 @@ admin.get("/resumen", async (_req, res) => {
       resumen: statsResult.rows[0],
       extensiones: extensionsResult.rows,
       terminos: termsResult.rows,
-      entorno: {
-        aplicacion: process.env.APP_ENTORNO?.trim() || "No definido",
-        sslPostgres: process.env.DB_SSLMODE?.trim() || "No definido",
-      },
     });
   } catch (error) {
     console.error("No se pudo cargar el panel administrativo:", error.code ?? error.name ?? "Error");
