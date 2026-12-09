@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f8fa" />
+    <title>Sin conexión · Mensajería UES</title>
+    <link rel="icon" type="image/png" sizes="256x256" href="/logo-ues.png?v=1" />
+    <link rel="shortcut icon" href="/favicon.ico?v=1" />
+    <link rel="apple-touch-icon" href="/pwa-192.png?v=1" />
+    <link rel="manifest" href="/manifest.webmanifest?v=1" />
+    <link rel="stylesheet" href="/tailwind.css" />
+    <script src="/pwa.js" defer></script>
+  </head>
+  <body class="min-h-screen bg-[#f7f8fa] font-sans text-[#252932] antialiased">
+    <main class="mx-auto flex min-h-screen w-full max-w-md items-center justify-center px-5 py-10">
+      <section class="w-full rounded-2xl border border-[#e1e5eb] bg-white p-7 text-center shadow-sm">
+        <img src="/logo-ues.png?v=1" alt="Escudo de la Universidad de El Salvador" class="mx-auto size-20 object-contain" />
+        <p class="mt-4 text-xs font-semibold uppercase tracking-wider text-[#870000]">Mensajería UES</p>
+        <h1 class="mt-1 text-xl font-bold tracking-[-0.02em] text-[#252932]">Sin conexión al servidor</h1>
+        <p class="mt-2 text-sm leading-6 text-[#697386]">
+          No fue posible comunicarse con el servicio institucional. Verifica tu conexión a Internet o VPN e intenta nuevamente.
+        </p>
+        <div class="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+          <button id="pwa-retry-btn" type="button" class="inline-flex h-10 items-center justify-center rounded-xl bg-[#870000] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#700000]">
+            Reintentar
+          </button>
+          <a href="/" class="inline-flex h-10 items-center justify-center rounded-xl border border-[#dfe3e9] px-5 text-sm font-semibold text-[#343b48] transition hover:bg-[#f7f8fa]">
+            Ir al inicio
+          </a>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

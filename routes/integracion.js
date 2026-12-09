@@ -144,6 +144,43 @@ integracion.get("/usuarios/buscar", async (req, res) => {
   }
 });
 
+async function inspectIdempotentNotification(queryable, claveIdempotencia, expected) {
+  const existing = await queryable.query(
+    `SELECT m.id_mensaje::text AS id_mensaje,
+            m.fecha_envio,
+            m.origen_sistema_externo,
+            m.asunto,
+            m.cuerpo,
+            COALESCE(
+              array_agg(DISTINCT b.id_usuario::bigint ORDER BY b.id_usuario::bigint)
+                FILTER (WHERE b.id_usuario IS NOT NULL),
+              ARRAY[]::bigint[]
+            ) AS destinatarios_ids
+     FROM public.mensajes m
+     LEFT JOIN public.entregas_mensaje e ON e.id_mensaje = m.id_mensaje
+     LEFT JOIN public.buzones b ON b.id_buzon = e.id_buzon
+     WHERE m.clave_idempotencia = $1
+     GROUP BY m.id_mensaje, m.fecha_envio, m.origen_sistema_externo, m.asunto, m.cuerpo
+     LIMIT 1`,
+    [claveIdempotencia],
+  );
+  if (existing.rowCount !== 1) return null;
+
+  const row = existing.rows[0];
+  const existingIds = (row.destinatarios_ids ?? []).map((id) => String(id));
+  const expectedIds = [...expected.recipientIds]
+    .map((id) => String(id))
+    .sort((a, b) => Number(a) - Number(b));
+  const sameTargets = existingIds.length === expectedIds.length
+    && existingIds.every((id, index) => id === expectedIds[index]);
+  const matches = row.origen_sistema_externo === expected.origen
+    && row.asunto === expected.asunto
+    && row.cuerpo === expected.cuerpo
+    && sameTargets;
+
+  return { matches, row };
+}
+
 integracion.post("/notificaciones", async (req, res) => {
   if (!req.is("application/json")) {
     return res.status(415).json({ message: "Envía la notificación externa en formato application/json." });
@@ -168,29 +205,10 @@ integracion.post("/notificaciones", async (req, res) => {
   }
 
   let client;
+  let resolvedRecipientIds = null;
   try {
     client = await pool.connect();
     await client.query("BEGIN");
-
-    if (clave_idempotencia) {
-      const existing = await client.query(
-        `SELECT id_mensaje::text AS id_mensaje, fecha_envio, origen_sistema_externo
-         FROM public.mensajes
-         WHERE clave_idempotencia = $1
-         LIMIT 1`,
-        [clave_idempotencia],
-      );
-      if (existing.rowCount === 1) {
-        await client.query("ROLLBACK");
-        return res.status(200).json({
-          ok: true,
-          deduplicated: true,
-          id_mensaje: existing.rows[0].id_mensaje,
-          origen: existing.rows[0].origen_sistema_externo,
-          fecha_envio: existing.rows[0].fecha_envio,
-        });
-      }
-    }
 
     const emailTargets = rawTargets.map((target) => target.toLowerCase());
     const numericIds = rawTargets.filter((target) => /^[1-9]\d{0,18}$/.test(target));
@@ -234,6 +252,33 @@ integracion.post("/notificaciones", async (req, res) => {
     }
 
     const recipientIds = [...matchedUsers.keys()];
+    resolvedRecipientIds = recipientIds;
+
+    if (clave_idempotencia) {
+      const existingCheck = await inspectIdempotentNotification(client, clave_idempotencia, {
+        origen,
+        asunto,
+        cuerpo,
+        recipientIds,
+      });
+      if (existingCheck) {
+        await client.query("ROLLBACK");
+        if (!existingCheck.matches) {
+          return res.status(409).json({
+            codigo: "CONFLICTO_IDEMPOTENCIA",
+            message: "La clave_idempotencia ya fue utilizada con un contenido o destinatarios diferentes.",
+          });
+        }
+        return res.status(200).json({
+          ok: true,
+          deduplicated: true,
+          id_mensaje: existingCheck.row.id_mensaje,
+          origen: existingCheck.row.origen_sistema_externo,
+          fecha_envio: existingCheck.row.fecha_envio,
+        });
+      }
+    }
+
     await client.query(
       `INSERT INTO public.buzones (id_usuario, tipo_buzon)
        SELECT owners.id_usuario, 'ENTRADA'
@@ -298,7 +343,31 @@ integracion.post("/notificaciones", async (req, res) => {
   } catch (error) {
     if (client) await client.query("ROLLBACK").catch(() => {});
     if (error.code === "23505" && clave_idempotencia) {
-      return res.status(409).json({ message: "Ya se procesó una notificación con esa clave_idempotencia." });
+      try {
+        const concurrentCheck = resolvedRecipientIds
+          ? await inspectIdempotentNotification(pool, clave_idempotencia, {
+              origen,
+              asunto,
+              cuerpo,
+              recipientIds: resolvedRecipientIds,
+            })
+          : null;
+        if (concurrentCheck?.matches) {
+          return res.status(200).json({
+            ok: true,
+            deduplicated: true,
+            id_mensaje: concurrentCheck.row.id_mensaje,
+            origen: concurrentCheck.row.origen_sistema_externo,
+            fecha_envio: concurrentCheck.row.fecha_envio,
+          });
+        }
+      } catch {
+        // Fallback to 409 conflict below.
+      }
+      return res.status(409).json({
+        codigo: "CONFLICTO_IDEMPOTENCIA",
+        message: "Ya se procesó una notificación con esa clave_idempotencia y distinto contenido.",
+      });
     }
     console.error("Error procesando notificación externa:", error.code ?? error.name ?? "Error");
     return res.status(503).json({ message: "No se pudo procesar la notificación externa." });
