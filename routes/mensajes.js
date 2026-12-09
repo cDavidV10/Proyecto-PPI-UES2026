@@ -15,12 +15,21 @@ import { requireApiAuth } from "../server/session.js";
 
 export const mensajes = Router();
 
+const booleanQuerySchema = z.enum(["true", "false"]).optional().transform((value) => value === "true");
+const searchScopeSchema = z.enum(["general", "entrada", "salida"]);
+
 const listQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   q: z.string().trim().max(100).optional(),
-  unreadOnly: z.enum(["true", "false"]).optional().transform((value) => value === "true"),
-  withAttachments: z.enum(["true", "false"]).optional().transform((value) => value === "true"),
+  asunto: z.string().trim().max(150).optional(),
+  subject: z.string().trim().max(150).optional(),
+  cuerpo: z.string().trim().max(200).optional(),
+  body: z.string().trim().max(200).optional(),
+  ambito: searchScopeSchema.optional(),
+  scope: searchScopeSchema.optional(),
+  unreadOnly: booleanQuerySchema,
+  withAttachments: booleanQuerySchema,
 }).strict();
 
 const messageIdSchema = z.string().regex(/^[1-9]\d{0,18}$/);
@@ -475,262 +484,245 @@ mensajes.post("/enviar", receiveMultipart, async (req, res) => {
   }
 });
 
-mensajes.get("/entrada", async (req, res) => {
-  const parsed = listQuerySchema.safeParse(req.query);
-  if (!parsed.success) {
-    return res.status(422).json({ message: "Los filtros o la paginación no son válidos." });
-  }
+function toIlikePattern(value) {
+  const trimmed = typeof value === "string" ? value.trim() : "";
+  if (!trimmed) return null;
+  return `%${trimmed.replace(/[\\%_]/g, "\\$&")}%`;
+}
 
-  const { page, pageSize, q, unreadOnly = false, withAttachments = false } = parsed.data;
-  const userId = req.authenticatedUser.id;
-  const search = q || null;
-  const offset = (page - 1) * pageSize;
+const MAILBOX_STATS_SQL = `SELECT
+  COUNT(*) FILTER (WHERE b.tipo_buzon = 'ENTRADA' AND e.rol_participante IN ('PARA', 'CC'))::int AS entrada_total,
+  COUNT(*) FILTER (WHERE b.tipo_buzon = 'ENTRADA' AND e.rol_participante IN ('PARA', 'CC') AND e.estado_lectura = 'NO_LEIDO')::int AS no_leidos,
+  COUNT(*) FILTER (WHERE b.tipo_buzon = 'SALIDA' AND e.rol_participante = 'REMITENTE' AND m.id_remitente_usuario = $1)::int AS salida_total,
+  COALESCE(SUM(CASE
+    WHEN b.tipo_buzon = 'SALIDA' AND e.rol_participante = 'REMITENTE' AND m.id_remitente_usuario = $1
+    THEN (
+      SELECT COUNT(*)
+      FROM public.entregas_mensaje d
+      WHERE d.id_mensaje = m.id_mensaje
+        AND d.visible = TRUE
+        AND d.rol_participante IN ('PARA', 'CC')
+    )
+    ELSE 0
+  END), 0)::int AS destinatarios,
+  COUNT(*) FILTER (WHERE (
+    $2::text = 'general'
+    OR ($2::text = 'entrada' AND b.tipo_buzon = 'ENTRADA' AND e.rol_participante IN ('PARA', 'CC'))
+    OR ($2::text = 'salida' AND b.tipo_buzon = 'SALIDA' AND e.rol_participante = 'REMITENTE' AND m.id_remitente_usuario = $1)
+  ) AND EXISTS (
+    SELECT 1 FROM public.adjuntos a WHERE a.id_mensaje = m.id_mensaje
+  ))::int AS con_adjuntos
+FROM public.buzones b
+JOIN public.usuarios propietario
+  ON propietario.id_usuario = b.id_usuario AND propietario.activo = TRUE
+JOIN public.entregas_mensaje e ON e.id_buzon = b.id_buzon
+JOIN public.mensajes m ON m.id_mensaje = e.id_mensaje
+WHERE b.id_usuario = $1
+  AND e.visible = TRUE
+  AND (
+    (b.tipo_buzon = 'ENTRADA' AND e.rol_participante IN ('PARA', 'CC'))
+    OR (b.tipo_buzon = 'SALIDA' AND e.rol_participante = 'REMITENTE' AND m.id_remitente_usuario = $1)
+  )`;
 
-  try {
-    const statsResult = await pool.query(
-      `SELECT COUNT(*)::int AS total,
-              COUNT(*) FILTER (WHERE e.estado_lectura = 'NO_LEIDO')::int AS no_leidos,
-              COUNT(*) FILTER (
-                WHERE EXISTS (
-                  SELECT 1 FROM public.adjuntos a WHERE a.id_mensaje = m.id_mensaje
-                )
-              )::int AS con_adjuntos
-       FROM public.buzones b
-       JOIN public.usuarios propietario
-         ON propietario.id_usuario = b.id_usuario AND propietario.activo = TRUE
-       JOIN public.entregas_mensaje e ON e.id_buzon = b.id_buzon
-       JOIN public.mensajes m ON m.id_mensaje = e.id_mensaje
-       WHERE b.id_usuario = $1
-         AND b.tipo_buzon = 'ENTRADA'
-         AND e.visible = TRUE
-         AND e.rol_participante IN ('PARA', 'CC')`,
-      [userId],
-    );
+const ENTRADA_FILTERED_SELECT = `SELECT e.id_entrega,
+       m.id_mensaje,
+       'entrada'::text AS buzon,
+       COALESCE(remitente.nombre_completo, m.origen_sistema_externo) AS remitente,
+       COALESCE(remitente.correo_institucional, m.origen_sistema_externo) AS correo_remitente,
+       m.origen_sistema_externo,
+       m.asunto,
+       LEFT(m.cuerpo, 220) AS vista_previa,
+       m.fecha_envio,
+       e.estado_lectura,
+       e.rol_participante,
+       adjuntos.total::int AS cantidad_adjuntos
+FROM public.buzones b
+JOIN public.usuarios propietario
+  ON propietario.id_usuario = b.id_usuario AND propietario.activo = TRUE
+JOIN public.entregas_mensaje e ON e.id_buzon = b.id_buzon
+JOIN public.mensajes m ON m.id_mensaje = e.id_mensaje
+LEFT JOIN public.usuarios remitente ON remitente.id_usuario = m.id_remitente_usuario
+LEFT JOIN LATERAL (
+  SELECT COUNT(*) AS total
+  FROM public.adjuntos a
+  WHERE a.id_mensaje = m.id_mensaje
+) adjuntos ON TRUE
+WHERE b.id_usuario = $1
+  AND b.tipo_buzon = 'ENTRADA'
+  AND e.visible = TRUE
+  AND e.rol_participante IN ('PARA', 'CC')
+  AND ($2::text IS NULL
+       OR m.asunto ILIKE $2 ESCAPE '\\'
+       OR m.cuerpo ILIKE $2 ESCAPE '\\'
+       OR COALESCE(remitente.nombre_completo, m.origen_sistema_externo, '') ILIKE $2 ESCAPE '\\'
+       OR COALESCE(remitente.correo_institucional, '') ILIKE $2 ESCAPE '\\')
+  AND ($3::text IS NULL OR m.asunto ILIKE $3 ESCAPE '\\')
+  AND ($4::text IS NULL OR m.cuerpo ILIKE $4 ESCAPE '\\')
+  AND ($5::boolean IS NOT TRUE OR e.estado_lectura = 'NO_LEIDO')
+  AND ($6::boolean IS NOT TRUE OR adjuntos.total > 0)`;
 
-    const countResult = await pool.query(
-      `SELECT COUNT(*)::int AS total
-       FROM public.buzones b
-       JOIN public.usuarios propietario
-         ON propietario.id_usuario = b.id_usuario AND propietario.activo = TRUE
-       JOIN public.entregas_mensaje e ON e.id_buzon = b.id_buzon
-       JOIN public.mensajes m ON m.id_mensaje = e.id_mensaje
-       LEFT JOIN public.usuarios remitente ON remitente.id_usuario = m.id_remitente_usuario
-       LEFT JOIN LATERAL (
-         SELECT COUNT(*) AS total
-         FROM public.adjuntos a
-         WHERE a.id_mensaje = m.id_mensaje
-       ) adjuntos ON TRUE
-       WHERE b.id_usuario = $1
-         AND b.tipo_buzon = 'ENTRADA'
-         AND e.visible = TRUE
-         AND e.rol_participante IN ('PARA', 'CC')
-         AND ($2::text IS NULL
-              OR m.asunto ILIKE '%' || $2 || '%'
-              OR m.cuerpo ILIKE '%' || $2 || '%'
-              OR COALESCE(remitente.nombre_completo, m.origen_sistema_externo, '') ILIKE '%' || $2 || '%'
-              OR COALESCE(remitente.correo_institucional, '') ILIKE '%' || $2 || '%')
-         AND ($3::boolean IS NOT TRUE OR e.estado_lectura = 'NO_LEIDO')
-         AND ($4::boolean IS NOT TRUE OR adjuntos.total > 0)`,
-      [userId, search, unreadOnly, withAttachments],
-    );
-
-    const itemsResult = await pool.query(
-      `SELECT e.id_entrega::text AS id_entrega,
-              m.id_mensaje::text AS id_mensaje,
-              COALESCE(remitente.nombre_completo, m.origen_sistema_externo) AS remitente,
-              COALESCE(remitente.correo_institucional, m.origen_sistema_externo) AS correo_remitente,
-              m.asunto,
-              LEFT(m.cuerpo, 220) AS vista_previa,
-              m.fecha_envio,
-              e.estado_lectura,
-              e.rol_participante,
-              (adjuntos.total > 0) AS tiene_adjuntos,
-              adjuntos.total::int AS cantidad_adjuntos
-       FROM public.buzones b
-       JOIN public.usuarios propietario
-         ON propietario.id_usuario = b.id_usuario AND propietario.activo = TRUE
-       JOIN public.entregas_mensaje e ON e.id_buzon = b.id_buzon
-       JOIN public.mensajes m ON m.id_mensaje = e.id_mensaje
-       LEFT JOIN public.usuarios remitente ON remitente.id_usuario = m.id_remitente_usuario
-       LEFT JOIN LATERAL (
-         SELECT COUNT(*) AS total
-         FROM public.adjuntos a
-         WHERE a.id_mensaje = m.id_mensaje
-       ) adjuntos ON TRUE
-       WHERE b.id_usuario = $1
-         AND b.tipo_buzon = 'ENTRADA'
-         AND e.visible = TRUE
-         AND e.rol_participante IN ('PARA', 'CC')
-         AND ($2::text IS NULL
-              OR m.asunto ILIKE '%' || $2 || '%'
-              OR m.cuerpo ILIKE '%' || $2 || '%'
-              OR COALESCE(remitente.nombre_completo, m.origen_sistema_externo, '') ILIKE '%' || $2 || '%'
-              OR COALESCE(remitente.correo_institucional, '') ILIKE '%' || $2 || '%')
-         AND ($3::boolean IS NOT TRUE OR e.estado_lectura = 'NO_LEIDO')
-         AND ($4::boolean IS NOT TRUE OR adjuntos.total > 0)
-       ORDER BY m.fecha_envio DESC, e.id_entrega DESC
-       LIMIT $5 OFFSET $6`,
-      [userId, search, unreadOnly, withAttachments, pageSize, offset],
-    );
-
-    const stats = statsResult.rows[0];
-    const filteredTotal = countResult.rows[0].total;
-    return res.status(200).json({
-      items: itemsResult.rows,
-      stats,
-      pagination: {
-        page,
-        pageSize,
-        total: filteredTotal,
-        totalPages: Math.ceil(filteredTotal / pageSize),
-      },
-    });
-  } catch (error) {
-    console.error("No se pudo cargar la bandeja:", error.code ?? error.name ?? "Error");
-    return res.status(503).json({ message: "No se pudo cargar la bandeja. Intenta de nuevo." });
-  }
-});
-
-mensajes.get("/salida", async (req, res) => {
-  const parsed = listQuerySchema.safeParse(req.query);
-  if (!parsed.success) {
-    return res.status(422).json({ message: "Los filtros o la paginación no son válidos." });
-  }
-
-  const { page, pageSize, q, withAttachments = false } = parsed.data;
-  const userId = req.authenticatedUser.id;
-  const search = q || null;
-  const offset = (page - 1) * pageSize;
-
-  try {
-    const statsResult = await pool.query(
-      `SELECT COUNT(*)::int AS total,
-              COALESCE(SUM(destinatarios.cantidad), 0)::int AS destinatarios,
-              COUNT(*) FILTER (
-                WHERE EXISTS (
-                  SELECT 1 FROM public.adjuntos a WHERE a.id_mensaje = m.id_mensaje
-                )
-              )::int AS con_adjuntos
-       FROM public.buzones b
-       JOIN public.usuarios propietario
-         ON propietario.id_usuario = b.id_usuario AND propietario.activo = TRUE
-       JOIN public.entregas_mensaje e ON e.id_buzon = b.id_buzon
-       JOIN public.mensajes m ON m.id_mensaje = e.id_mensaje
-       LEFT JOIN LATERAL (
-         SELECT COUNT(*) AS cantidad
+const SALIDA_FILTERED_SELECT = `SELECT e.id_entrega,
+       m.id_mensaje,
+       'salida'::text AS buzon,
+       COALESCE(remitente.nombre_completo, m.origen_sistema_externo) AS remitente,
+       COALESCE(remitente.correo_institucional, m.origen_sistema_externo) AS correo_remitente,
+       m.origen_sistema_externo,
+       m.asunto,
+       LEFT(m.cuerpo, 220) AS vista_previa,
+       m.fecha_envio,
+       e.estado_lectura,
+       e.rol_participante,
+       adjuntos.total::int AS cantidad_adjuntos
+FROM public.buzones b
+JOIN public.usuarios propietario
+  ON propietario.id_usuario = b.id_usuario AND propietario.activo = TRUE
+JOIN public.entregas_mensaje e ON e.id_buzon = b.id_buzon
+JOIN public.mensajes m ON m.id_mensaje = e.id_mensaje
+LEFT JOIN public.usuarios remitente ON remitente.id_usuario = m.id_remitente_usuario
+LEFT JOIN LATERAL (
+  SELECT COUNT(*) AS total
+  FROM public.adjuntos a
+  WHERE a.id_mensaje = m.id_mensaje
+) adjuntos ON TRUE
+WHERE b.id_usuario = $1
+  AND b.tipo_buzon = 'SALIDA'
+  AND e.visible = TRUE
+  AND e.rol_participante = 'REMITENTE'
+  AND m.id_remitente_usuario = $1
+  AND ($2::text IS NULL
+       OR m.asunto ILIKE $2 ESCAPE '\\'
+       OR m.cuerpo ILIKE $2 ESCAPE '\\'
+       OR COALESCE(remitente.nombre_completo, m.origen_sistema_externo, '') ILIKE $2 ESCAPE '\\'
+       OR COALESCE(remitente.correo_institucional, '') ILIKE $2 ESCAPE '\\'
+       OR EXISTS (
+         SELECT 1
          FROM public.entregas_mensaje destinatario
+         JOIN public.buzones buzon_destinatario ON buzon_destinatario.id_buzon = destinatario.id_buzon
+         JOIN public.usuarios usuario_destinatario ON usuario_destinatario.id_usuario = buzon_destinatario.id_usuario
          WHERE destinatario.id_mensaje = m.id_mensaje
            AND destinatario.visible = TRUE
            AND destinatario.rol_participante IN ('PARA', 'CC')
-       ) destinatarios ON TRUE
-       WHERE b.id_usuario = $1
-         AND b.tipo_buzon = 'SALIDA'
-         AND e.visible = TRUE
-         AND e.rol_participante = 'REMITENTE'
-         AND m.id_remitente_usuario = $1`,
-      [userId],
-    );
+           AND (usuario_destinatario.nombre_completo ILIKE $2 ESCAPE '\\'
+                OR usuario_destinatario.correo_institucional ILIKE $2 ESCAPE '\\')
+       ))
+  AND ($3::text IS NULL OR m.asunto ILIKE $3 ESCAPE '\\')
+  AND ($4::text IS NULL OR m.cuerpo ILIKE $4 ESCAPE '\\')
+  AND ($5::boolean IS NOT TRUE)
+  AND ($6::boolean IS NOT TRUE OR adjuntos.total > 0)`;
 
-    const countResult = await pool.query(
-      `SELECT COUNT(*)::int AS total
-       FROM public.buzones b
-       JOIN public.usuarios propietario
-         ON propietario.id_usuario = b.id_usuario AND propietario.activo = TRUE
-       JOIN public.entregas_mensaje e ON e.id_buzon = b.id_buzon
-       JOIN public.mensajes m ON m.id_mensaje = e.id_mensaje
-       WHERE b.id_usuario = $1
-         AND b.tipo_buzon = 'SALIDA'
-         AND e.visible = TRUE
-         AND e.rol_participante = 'REMITENTE'
-         AND m.id_remitente_usuario = $1
-         AND ($2::text IS NULL
-              OR m.asunto ILIKE '%' || $2 || '%'
-              OR m.cuerpo ILIKE '%' || $2 || '%'
-              OR EXISTS (
-                SELECT 1
-                FROM public.entregas_mensaje destinatario
-                JOIN public.buzones buzon_destinatario ON buzon_destinatario.id_buzon = destinatario.id_buzon
-                JOIN public.usuarios usuario_destinatario ON usuario_destinatario.id_usuario = buzon_destinatario.id_usuario
-                WHERE destinatario.id_mensaje = m.id_mensaje
-                  AND destinatario.visible = TRUE
-                  AND destinatario.rol_participante IN ('PARA', 'CC')
-                  AND (usuario_destinatario.nombre_completo ILIKE '%' || $2 || '%'
-                       OR usuario_destinatario.correo_institucional ILIKE '%' || $2 || '%')
-              ))
-         AND ($3::boolean IS NOT TRUE OR EXISTS (
-           SELECT 1 FROM public.adjuntos a WHERE a.id_mensaje = m.id_mensaje
-         ))`,
-      [userId, search, withAttachments],
-    );
+function buildFilteredBranchSql(scope) {
+  if (scope === "entrada") return ENTRADA_FILTERED_SELECT;
+  if (scope === "salida") return SALIDA_FILTERED_SELECT;
+  return `${ENTRADA_FILTERED_SELECT}\nUNION ALL\n${SALIDA_FILTERED_SELECT}`;
+}
 
-    const itemsResult = await pool.query(
-      `SELECT e.id_entrega::text AS id_entrega,
-              m.id_mensaje::text AS id_mensaje,
-              COALESCE(remitente.nombre_completo, m.origen_sistema_externo) AS remitente,
-              COALESCE(remitente.correo_institucional, m.origen_sistema_externo) AS correo_remitente,
-              COALESCE(destinatarios.resumen, 'Sin destinatarios') AS destinatarios_resumen,
-              destinatarios.cantidad::int AS cantidad_destinatarios,
-              m.asunto,
-              LEFT(m.cuerpo, 220) AS vista_previa,
-              m.fecha_envio,
-              e.estado_lectura,
-              e.rol_participante,
-              (adjuntos.total > 0) AS tiene_adjuntos,
-              adjuntos.total::int AS cantidad_adjuntos
-       FROM public.buzones b
-       JOIN public.usuarios propietario
-         ON propietario.id_usuario = b.id_usuario AND propietario.activo = TRUE
-       JOIN public.entregas_mensaje e ON e.id_buzon = b.id_buzon
-       JOIN public.mensajes m ON m.id_mensaje = e.id_mensaje
-       LEFT JOIN public.usuarios remitente ON remitente.id_usuario = m.id_remitente_usuario
-       LEFT JOIN LATERAL (
-         SELECT string_agg(
-                  COALESCE(usuario.nombre_completo, m.origen_sistema_externo),
-                  ', ' ORDER BY lower(COALESCE(usuario.nombre_completo, m.origen_sistema_externo))
-                ) AS resumen,
-                COUNT(*) AS cantidad
-         FROM public.entregas_mensaje entrega_destinatario
-         JOIN public.buzones buzon_destinatario ON buzon_destinatario.id_buzon = entrega_destinatario.id_buzon
-         LEFT JOIN public.usuarios usuario ON usuario.id_usuario = buzon_destinatario.id_usuario
-         WHERE entrega_destinatario.id_mensaje = m.id_mensaje
-           AND entrega_destinatario.visible = TRUE
-           AND entrega_destinatario.rol_participante IN ('PARA', 'CC')
-       ) destinatarios ON TRUE
-       LEFT JOIN LATERAL (
-         SELECT COUNT(*) AS total
-         FROM public.adjuntos a
-         WHERE a.id_mensaje = m.id_mensaje
-       ) adjuntos ON TRUE
-       WHERE b.id_usuario = $1
-         AND b.tipo_buzon = 'SALIDA'
-         AND e.visible = TRUE
-         AND e.rol_participante = 'REMITENTE'
-         AND m.id_remitente_usuario = $1
-         AND ($2::text IS NULL
-              OR m.asunto ILIKE '%' || $2 || '%'
-              OR m.cuerpo ILIKE '%' || $2 || '%'
-              OR EXISTS (
-                SELECT 1
-                FROM public.entregas_mensaje destinatario
-                JOIN public.buzones buzon_destinatario ON buzon_destinatario.id_buzon = destinatario.id_buzon
-                JOIN public.usuarios usuario_destinatario ON usuario_destinatario.id_usuario = buzon_destinatario.id_usuario
-                WHERE destinatario.id_mensaje = m.id_mensaje
-                  AND destinatario.visible = TRUE
-                  AND destinatario.rol_participante IN ('PARA', 'CC')
-                  AND (usuario_destinatario.nombre_completo ILIKE '%' || $2 || '%'
-                       OR usuario_destinatario.correo_institucional ILIKE '%' || $2 || '%')
-              ))
-         AND ($3::boolean IS NOT TRUE OR EXISTS (
-           SELECT 1 FROM public.adjuntos a WHERE a.id_mensaje = m.id_mensaje
-         ))
-       ORDER BY m.fecha_envio DESC, e.id_entrega DESC
-       LIMIT $4 OFFSET $5`,
-      [userId, search, withAttachments, pageSize, offset],
-    );
+async function handleMailboxListing(req, res, { forcedScope = null } = {}) {
+  const parsed = listQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    return res.status(422).json({ message: "Los filtros o la paginación no son válidos." });
+  }
 
-    const stats = statsResult.rows[0];
+  const {
+    page,
+    pageSize,
+    q,
+    asunto,
+    subject,
+    cuerpo,
+    body,
+    ambito,
+    scope: requestedScope,
+    unreadOnly = false,
+    withAttachments = false,
+  } = parsed.data;
+
+  const scope = forcedScope ?? ambito ?? requestedScope ?? "general";
+  const userId = req.authenticatedUser.id;
+  const keywordPattern = toIlikePattern(q);
+  const subjectPattern = toIlikePattern(asunto || subject);
+  const bodyPattern = toIlikePattern(cuerpo || body);
+  const effectiveUnreadOnly = scope === "salida" ? false : unreadOnly;
+  const offset = (page - 1) * pageSize;
+
+  const filteredCte = `WITH filtered_messages AS (\n${buildFilteredBranchSql(scope)}\n)`;
+  const countSql = `${filteredCte}\nSELECT COUNT(*)::int AS total FROM filtered_messages`;
+  const itemsSql = `${filteredCte},
+paged_messages AS (
+  SELECT *
+  FROM filtered_messages
+  ORDER BY fecha_envio DESC, id_entrega DESC
+  LIMIT $7 OFFSET $8
+)
+SELECT p.id_entrega::text AS id_entrega,
+       p.id_mensaje::text AS id_mensaje,
+       p.buzon,
+       p.remitente,
+       p.correo_remitente,
+       CASE
+         WHEN p.buzon = 'salida' THEN COALESCE(destinatarios.resumen, 'Sin destinatarios')
+         ELSE NULL
+       END AS destinatarios_resumen,
+       CASE
+         WHEN p.buzon = 'salida' THEN COALESCE(destinatarios.cantidad, 0)::int
+         ELSE 0
+       END AS cantidad_destinatarios,
+       p.asunto,
+       p.vista_previa,
+       p.fecha_envio,
+       p.estado_lectura,
+       p.rol_participante,
+       (p.cantidad_adjuntos > 0) AS tiene_adjuntos,
+       p.cantidad_adjuntos
+FROM paged_messages p
+LEFT JOIN LATERAL (
+  SELECT string_agg(
+           COALESCE(usuario.nombre_completo, p.origen_sistema_externo),
+           ', ' ORDER BY lower(COALESCE(usuario.nombre_completo, p.origen_sistema_externo))
+         ) AS resumen,
+         COUNT(*) AS cantidad
+  FROM public.entregas_mensaje entrega_destinatario
+  JOIN public.buzones buzon_destinatario ON buzon_destinatario.id_buzon = entrega_destinatario.id_buzon
+  LEFT JOIN public.usuarios usuario ON usuario.id_usuario = buzon_destinatario.id_usuario
+  WHERE p.buzon = 'salida'
+    AND entrega_destinatario.id_mensaje = p.id_mensaje
+    AND entrega_destinatario.visible = TRUE
+    AND entrega_destinatario.rol_participante IN ('PARA', 'CC')
+) destinatarios ON TRUE
+ORDER BY p.fecha_envio DESC, p.id_entrega DESC`;
+
+  const filterParams = [
+    userId,
+    keywordPattern,
+    subjectPattern,
+    bodyPattern,
+    effectiveUnreadOnly,
+    withAttachments,
+  ];
+
+  try {
+    const [statsResult, countResult, itemsResult] = await Promise.all([
+      pool.query(MAILBOX_STATS_SQL, [userId, scope]),
+      pool.query(countSql, filterParams),
+      pool.query(itemsSql, [...filterParams, pageSize, offset]),
+    ]);
+
+    const rawStats = statsResult.rows[0];
+    const stats = {
+      total: scope === "entrada"
+        ? rawStats.entrada_total
+        : scope === "salida"
+          ? rawStats.salida_total
+          : rawStats.entrada_total + rawStats.salida_total,
+      entrada_total: rawStats.entrada_total,
+      salida_total: rawStats.salida_total,
+      no_leidos: rawStats.no_leidos,
+      destinatarios: rawStats.destinatarios,
+      con_adjuntos: rawStats.con_adjuntos,
+    };
     const filteredTotal = countResult.rows[0].total;
+
     return res.status(200).json({
+      scope,
       items: itemsResult.rows,
       stats,
       pagination: {
@@ -741,10 +733,17 @@ mensajes.get("/salida", async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("No se pudo cargar la bandeja de salida:", error.code ?? error.name ?? "Error");
-    return res.status(503).json({ message: "No se pudo cargar la bandeja de salida. Intenta de nuevo." });
+    const label = scope === "salida" ? "la bandeja de salida" : scope === "entrada" ? "la bandeja" : "los mensajes";
+    console.error(`No se pudo cargar ${label}:`, error.code ?? error.name ?? "Error");
+    return res.status(503).json({ message: `No se pudo cargar ${label}. Intenta de nuevo.` });
   }
-});
+}
+
+mensajes.get("/buscar", (req, res) => handleMailboxListing(req, res));
+
+mensajes.get("/entrada", (req, res) => handleMailboxListing(req, res, { forcedScope: "entrada" }));
+
+mensajes.get("/salida", (req, res) => handleMailboxListing(req, res, { forcedScope: "salida" }));
 
 mensajes.get("/entrada/:id", async (req, res) => {
   const id = messageIdSchema.safeParse(req.params.id);

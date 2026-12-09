@@ -1,5 +1,13 @@
 const pageSize = 10;
-const currentMailbox = window.location.pathname === "/salida" ? "salida" : "entrada";
+const VALID_MAILBOXES = new Set(["entrada", "salida", "general"]);
+const initialUrlParams = new URLSearchParams(window.location.search);
+const pathMailbox = window.location.pathname === "/salida"
+  ? "salida"
+  : window.location.pathname === "/buscar"
+    ? "general"
+    : "entrada";
+const requestedMailbox = initialUrlParams.get("ambito") ?? initialUrlParams.get("scope");
+let currentMailbox = VALID_MAILBOXES.has(requestedMailbox) ? requestedMailbox : pathMailbox;
 let currentPage = 1;
 let totalPages = 0;
 let toastTimer;
@@ -12,6 +20,11 @@ const globalSearch = document.querySelector("#global-search");
 const messageSearch = document.querySelector("#message-search");
 const filterToggle = document.querySelector("#filter-toggle");
 const filterMenu = document.querySelector("#filter-menu");
+const searchScope = document.querySelector("#search-scope");
+const subjectFilter = document.querySelector("#subject-filter");
+const bodyFilter = document.querySelector("#body-filter");
+const activeFilterBadge = document.querySelector("#active-filter-badge");
+const clearFiltersButton = document.querySelector("#clear-filters");
 const unreadFilter = document.querySelector("#unread-filter");
 const attachmentFilter = document.querySelector("#attachment-filter");
 const messageList = document.querySelector("#message-list");
@@ -79,20 +92,89 @@ function showToast(message) {
   toastTimer = setTimeout(() => toast.classList.add("hidden"), 2800);
 }
 
+const MAILBOX_META = {
+  entrada: {
+    path: "/bandeja",
+    title: "Bandeja de entrada",
+    subtitle: "Consulta y organiza los mensajes recibidos.",
+    totalLabel: "Mensajes recibidos",
+    secondLabel: "Sin leer",
+    firstColumn: "Remitente",
+    sectionLabel: "Mensajes recibidos",
+    emptyTitle: "No encontramos mensajes",
+    emptyDescription: "Tu bandeja todavía no tiene mensajes.",
+    loadErrorTitle: "No se pudo cargar la bandeja de entrada",
+  },
+  salida: {
+    path: "/salida",
+    title: "Bandeja de salida",
+    subtitle: "Consulta los mensajes que has enviado.",
+    totalLabel: "Mensajes enviados",
+    secondLabel: "Destinatarios",
+    firstColumn: "Destinatarios",
+    sectionLabel: "Mensajes enviados",
+    emptyTitle: "No encontramos mensajes enviados",
+    emptyDescription: "Los mensajes que envíes aparecerán aquí.",
+    loadErrorTitle: "No se pudo cargar la bandeja de salida",
+  },
+  general: {
+    path: "/buscar",
+    title: "Búsqueda de mensajes",
+    subtitle: "Busca en entrada y salida por palabras clave, asunto, cuerpo o anexos.",
+    totalLabel: "Total de mensajes",
+    secondLabel: "Sin leer",
+    firstColumn: "Participante",
+    sectionLabel: "Resultados en buzón de entrada y salida",
+    emptyTitle: "No encontramos coincidencias",
+    emptyDescription: "Prueba combinando palabras clave, texto en asunto o cuerpo, anexos o buzón.",
+    loadErrorTitle: "No se pudo realizar la búsqueda de mensajes",
+  },
+};
+
+function setFilterMenuOpen(open) {
+  filterMenu.classList.toggle("hidden", !open);
+  filterToggle.setAttribute("aria-expanded", String(open));
+}
+
+function activeAdvancedCriteriaCount() {
+  let count = 0;
+  if (subjectFilter?.value.trim()) count += 1;
+  if (bodyFilter?.value.trim()) count += 1;
+  if (attachmentFilter.checked) count += 1;
+  if (currentMailbox !== "salida" && unreadFilter.checked) count += 1;
+  return count;
+}
+
+function hasAnySearchCriteria() {
+  return Boolean(messageSearch.value.trim() || activeAdvancedCriteriaCount() > 0);
+}
+
+function syncCriteriaUi() {
+  if (searchScope) searchScope.value = currentMailbox;
+  const advancedCount = activeAdvancedCriteriaCount();
+  if (activeFilterBadge) {
+    activeFilterBadge.textContent = String(advancedCount);
+    activeFilterBadge.classList.toggle("hidden", advancedCount === 0);
+  }
+  clearFiltersButton?.classList.toggle("hidden", !hasAnySearchCriteria());
+}
+
 function configureMailbox() {
+  const meta = MAILBOX_META[currentMailbox] ?? MAILBOX_META.entrada;
   const sent = currentMailbox === "salida";
-  document.querySelector("#page-title").textContent = sent ? "Bandeja de salida" : "Bandeja de entrada";
-  document.title = `${sent ? "Bandeja de salida" : "Bandeja de entrada"} · Mensajería UES`;
-  document.querySelector("main h1 + p").textContent = sent
-    ? "Consulta los mensajes que has enviado."
-    : "Consulta y organiza los mensajes recibidos.";
-  document.querySelector("#total-stat-label").textContent = sent ? "Mensajes enviados" : "Mensajes recibidos";
+  const general = currentMailbox === "general";
+
+  document.querySelector("#page-title").textContent = meta.title;
+  document.title = `${meta.title} · Mensajería UES`;
+  document.querySelector("main h1 + p").textContent = meta.subtitle;
+  document.querySelector("#total-stat-label").textContent = meta.totalLabel;
   document.querySelector("#entrada-tab-count-wrap").classList.toggle("hidden", sent);
-  document.querySelector("#salida-tab-count-wrap").classList.toggle("hidden", !sent);
-  document.querySelector("#first-column-label").textContent = sent ? "Destinatarios" : "Remitente";
-  document.querySelector("#second-stat-label").textContent = sent ? "Destinatarios" : "Sin leer";
-  document.querySelector("#mailbox-section").setAttribute("aria-label", sent ? "Mensajes enviados" : "Mensajes recibidos");
-  document.querySelector("#unread-filter").closest("label").classList.toggle("hidden", sent);
+  document.querySelector("#salida-tab-count-wrap").classList.toggle("hidden", currentMailbox === "entrada");
+  document.querySelector("#general-tab-count-wrap")?.classList.toggle("hidden", !general);
+  document.querySelector("#first-column-label").textContent = meta.firstColumn;
+  document.querySelector("#second-stat-label").textContent = meta.secondLabel;
+  document.querySelector("#mailbox-section").setAttribute("aria-label", meta.sectionLabel);
+  unreadFilter.closest("label").classList.toggle("hidden", sent);
 
   for (const tab of document.querySelectorAll("[data-mailbox-tab]")) {
     const active = tab.dataset.mailboxTab === currentMailbox;
@@ -104,13 +186,11 @@ function configureMailbox() {
     tab.classList.toggle("text-[#697386]", !active);
   }
 
-  const navigationItems = [
-    ...document.querySelectorAll('aside nav a[href="/bandeja"], nav[aria-label="Navegación móvil"] a[href="/bandeja"]'),
-    ...document.querySelectorAll('aside nav [data-open-mailbox="salida"], nav[aria-label="Navegación móvil"] [data-open-mailbox="salida"]'),
-  ];
+  const navigationItems = document.querySelectorAll(
+    'aside nav [data-open-mailbox], nav[aria-label="Navegación móvil"] [data-open-mailbox]',
+  );
   for (const item of navigationItems) {
-    const itemMailbox = item.matches('[data-open-mailbox="salida"]') ? "salida" : "entrada";
-    const active = itemMailbox === currentMailbox;
+    const active = item.dataset.openMailbox === currentMailbox;
     item.classList.toggle("bg-[#fff0f0]", active);
     item.classList.toggle("text-[#870000]", active);
     item.classList.toggle("font-semibold", active);
@@ -126,6 +206,52 @@ function configureMailbox() {
       item.classList.toggle("before:bg-[#e35b63]", active);
     }
   }
+  syncCriteriaUi();
+}
+
+function switchMailbox(nextMailbox, { openCriteria = false } = {}) {
+  if (!VALID_MAILBOXES.has(nextMailbox)) return;
+  if (openCriteria || nextMailbox === "general") {
+    setFilterMenuOpen(true);
+  }
+  if (nextMailbox === currentMailbox) return;
+  currentMailbox = nextMailbox;
+  configureMailbox();
+  window.history.replaceState(null, "", MAILBOX_META[currentMailbox].path);
+  loadInbox(1);
+}
+
+function resetSearchFilters() {
+  messageSearch.value = "";
+  if (globalSearch) globalSearch.value = "";
+  if (subjectFilter) subjectFilter.value = "";
+  if (bodyFilter) bodyFilter.value = "";
+  attachmentFilter.checked = false;
+  unreadFilter.checked = false;
+  syncCriteriaUi();
+  loadInbox(1);
+}
+
+function applyUrlFilters() {
+  const keyword = initialUrlParams.get("q") ?? "";
+  const subject = initialUrlParams.get("asunto") ?? initialUrlParams.get("subject") ?? "";
+  const body = initialUrlParams.get("cuerpo") ?? initialUrlParams.get("body") ?? "";
+  const withAttachmentsParam = initialUrlParams.get("withAttachments") === "true";
+  const unreadOnlyParam = initialUrlParams.get("unreadOnly") === "true";
+
+  if (keyword) {
+    messageSearch.value = keyword;
+    if (globalSearch) globalSearch.value = keyword;
+  }
+  if (subject && subjectFilter) subjectFilter.value = subject;
+  if (body && bodyFilter) bodyFilter.value = body;
+  if (withAttachmentsParam) attachmentFilter.checked = true;
+  if (unreadOnlyParam && currentMailbox !== "salida") unreadFilter.checked = true;
+
+  if (currentMailbox === "general" || activeAdvancedCriteriaCount() > 0) {
+    setFilterMenuOpen(true);
+  }
+  syncCriteriaUi();
 }
 
 function setComposeError(message) {
@@ -479,10 +605,22 @@ function createCell(className, content) {
 
 function renderMessageRow(message) {
   const row = document.createElement("tr");
-  const unread = currentMailbox === "entrada" && message.estado_lectura === "NO_LEIDO";
-  const primaryText = currentMailbox === "salida"
+  const rowMailbox = message.buzon === "salida"
+    ? "salida"
+    : message.buzon === "entrada"
+      ? "entrada"
+      : currentMailbox === "salida"
+        ? "salida"
+        : "entrada";
+  const sentRow = rowMailbox === "salida";
+  const generalView = currentMailbox === "general";
+  const unread = !sentRow && message.estado_lectura === "NO_LEIDO";
+  const participantText = sentRow
     ? message.destinatarios_resumen ?? "Sin destinatarios"
     : message.remitente ?? "Sistema";
+  const primaryText = generalView
+    ? `${sentRow ? "Para" : "De"}: ${participantText}`
+    : participantText;
   row.className = unread
     ? "bg-[#fffafa] transition hover:bg-[#fff3f3]"
     : "transition hover:bg-[#fafbfc]";
@@ -493,9 +631,9 @@ function renderMessageRow(message) {
   avatar.className = unread
     ? "grid size-9 shrink-0 place-items-center rounded-full bg-[#e7e9ed] text-[10px] font-bold text-[#4b5563]"
     : "grid size-9 shrink-0 place-items-center rounded-full bg-[#eef0f2] text-[10px] font-bold text-[#687181]";
-  avatar.textContent = initials(primaryText);
+  avatar.textContent = initials(participantText);
   const senderName = document.createElement("span");
-  senderName.className = currentMailbox === "salida"
+  senderName.className = sentRow || generalView
     ? unread ? "block max-w-56 truncate font-semibold text-[#343b48]" : "block max-w-56 truncate text-[#343b48]"
     : unread ? "whitespace-nowrap font-semibold text-[#343b48]" : "whitespace-nowrap text-[#343b48]";
   senderName.textContent = primaryText;
@@ -506,16 +644,38 @@ function renderMessageRow(message) {
   const subjectButton = document.createElement("button");
   subjectButton.type = "button";
   subjectButton.dataset.messageId = message.id_mensaje;
+  subjectButton.dataset.messageMailbox = rowMailbox;
   subjectButton.className = unread
     ? "text-left font-semibold text-[#252932] hover:text-[#870000]"
     : "text-left text-[#343b48] hover:text-[#870000]";
   subjectButton.textContent = message.asunto;
   subjectContent.append(subjectButton);
-  if (message.tiene_adjuntos) {
-    const attachmentBadge = document.createElement("span");
-    attachmentBadge.className = "mt-1 block w-fit rounded-full bg-[#f1f2f4] px-2.5 py-0.5 text-[10px] font-semibold text-[#596273]";
-    attachmentBadge.textContent = `${message.cantidad_adjuntos} ${message.cantidad_adjuntos === 1 ? "anexo" : "anexos"}`;
-    subjectContent.append(attachmentBadge);
+
+  if ((generalView || hasAnySearchCriteria()) && message.vista_previa) {
+    const preview = document.createElement("p");
+    preview.className = "mt-0.5 max-w-md truncate text-xs text-[#697386]";
+    preview.textContent = message.vista_previa.replace(/\s+/g, " ").trim();
+    subjectContent.append(preview);
+  }
+
+  if (generalView || message.tiene_adjuntos) {
+    const badges = document.createElement("div");
+    badges.className = "mt-1 flex flex-wrap items-center gap-1.5";
+    if (generalView) {
+      const mailboxBadge = document.createElement("span");
+      mailboxBadge.className = sentRow
+        ? "rounded-full bg-[#eef2f6] px-2 py-0.5 text-[10px] font-semibold text-[#343b48]"
+        : "rounded-full bg-[#fff0f0] px-2 py-0.5 text-[10px] font-semibold text-[#870000]";
+      mailboxBadge.textContent = sentRow ? "Salida" : "Entrada";
+      badges.append(mailboxBadge);
+    }
+    if (message.tiene_adjuntos) {
+      const attachmentBadge = document.createElement("span");
+      attachmentBadge.className = "rounded-full bg-[#f1f2f4] px-2.5 py-0.5 text-[10px] font-semibold text-[#596273]";
+      attachmentBadge.textContent = `${message.cantidad_adjuntos} ${message.cantidad_adjuntos === 1 ? "anexo" : "anexos"}`;
+      badges.append(attachmentBadge);
+    }
+    subjectContent.append(badges);
   }
 
   const state = document.createElement("span");
@@ -525,7 +685,7 @@ function renderMessageRow(message) {
   const stateDot = document.createElement("span");
   stateDot.className = unread ? "size-2 rounded-full bg-[#565d68]" : "size-2 rounded-full bg-[#c2c7cf]";
   const stateText = document.createElement("span");
-  stateText.textContent = currentMailbox === "salida" ? "Enviado" : unread ? "No leído" : "Leído";
+  stateText.textContent = sentRow ? "Enviado" : unread ? "No leído" : "Leído";
   state.append(stateDot, stateText);
 
   row.append(
@@ -540,13 +700,12 @@ function renderMessageRow(message) {
 
 function renderInbox(data) {
   messageList.replaceChildren(...data.items.map(renderMessageRow));
-  const filtered = Boolean(messageSearch.value.trim() || unreadFilter.checked || attachmentFilter.checked);
-  emptyState.querySelector("p:first-child").textContent = currentMailbox === "salida"
-    ? "No encontramos mensajes enviados"
-    : "No encontramos mensajes";
+  const filtered = hasAnySearchCriteria();
+  const meta = MAILBOX_META[currentMailbox] ?? MAILBOX_META.entrada;
+  emptyState.querySelector("p:first-child").textContent = meta.emptyTitle;
   emptyState.querySelector("p:last-child").textContent = filtered
-    ? "Prueba con otra búsqueda o cambia los filtros."
-    : currentMailbox === "salida" ? "Los mensajes que envíes aparecerán aquí." : "Tu bandeja todavía no tiene mensajes.";
+    ? "Prueba con otra búsqueda o cambia los criterios."
+    : meta.emptyDescription;
   emptyState.classList.toggle("hidden", data.items.length > 0);
 
   document.querySelector("#total-messages").textContent = data.stats.total;
@@ -554,7 +713,15 @@ function renderInbox(data) {
     ? data.stats.destinatarios
     : data.stats.no_leidos;
   document.querySelector("#attachment-count").textContent = data.stats.con_adjuntos;
-  document.querySelector(currentMailbox === "salida" ? "#outbox-tab-count" : "#inbox-tab-count").textContent = data.stats.total;
+
+  const inboxCount = data.stats.entrada_total ?? (currentMailbox === "entrada" ? data.stats.total : null);
+  const outboxCount = data.stats.salida_total ?? (currentMailbox === "salida" ? data.stats.total : null);
+  if (inboxCount !== null) document.querySelector("#inbox-tab-count").textContent = inboxCount;
+  if (outboxCount !== null) document.querySelector("#outbox-tab-count").textContent = outboxCount;
+  const generalTabCount = document.querySelector("#general-tab-count");
+  if (generalTabCount && inboxCount !== null && outboxCount !== null) {
+    generalTabCount.textContent = inboxCount + outboxCount;
+  }
 
   currentPage = data.pagination.page;
   totalPages = data.pagination.totalPages;
@@ -572,7 +739,9 @@ function renderInbox(data) {
   paginationSummary.textContent = `${first}–${last} de ${total} mensajes`;
   resultsCount.textContent = filtered
     ? `Mostrando ${total} resultado(s)`
-    : "Mostrando los mensajes más recientes";
+    : currentMailbox === "general"
+      ? "Mostrando los mensajes más recientes de entrada y salida"
+      : "Mostrando los mensajes más recientes";
 }
 
 function showListLoading() {
@@ -590,13 +759,23 @@ async function loadInbox(page = currentPage, { quiet = false } = {}) {
   const requestId = ++listRequestId;
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
   const query = messageSearch.value.trim();
+  const subject = subjectFilter?.value.trim() ?? "";
+  const body = bodyFilter?.value.trim() ?? "";
   if (query) params.set("q", query);
-  if (currentMailbox === "entrada" && unreadFilter.checked) params.set("unreadOnly", "true");
+  if (subject) params.set("asunto", subject);
+  if (body) params.set("cuerpo", body);
+  if (currentMailbox !== "salida" && unreadFilter.checked) params.set("unreadOnly", "true");
   if (attachmentFilter.checked) params.set("withAttachments", "true");
 
+  const endpoint = currentMailbox === "general"
+    ? "/api/v1/mensajes/buscar"
+    : `/api/v1/mensajes/${currentMailbox}`;
+  if (currentMailbox === "general") params.set("ambito", "general");
+
+  syncCriteriaUi();
   if (!quiet) showListLoading();
   try {
-    const response = await fetch(`/api/v1/mensajes/${currentMailbox}?${params}`, { credentials: "same-origin" });
+    const response = await fetch(`${endpoint}?${params}`, { credentials: "same-origin" });
     if (response.status === 401) {
       window.location.replace("/");
       return;
@@ -614,16 +793,16 @@ async function loadInbox(page = currentPage, { quiet = false } = {}) {
     if (quiet) return;
     messageList.replaceChildren();
     emptyState.classList.remove("hidden");
-    emptyState.querySelector("p:first-child").textContent = currentMailbox === "salida"
-      ? "No se pudo cargar la bandeja de salida"
-      : "No se pudo cargar la bandeja de entrada";
+    const meta = MAILBOX_META[currentMailbox] ?? MAILBOX_META.entrada;
+    emptyState.querySelector("p:first-child").textContent = meta.loadErrorTitle;
     emptyState.querySelector("p:last-child").textContent = error.message ?? "Intenta de nuevo.";
     showToast(error.message ?? "No se pudo cargar la bandeja.");
   }
 }
 
-function openMessage(id) {
-  window.location.assign(`/mensajes/${encodeURIComponent(id)}?buzon=${currentMailbox}`);
+function openMessage(id, mailbox = currentMailbox) {
+  const targetMailbox = mailbox === "salida" ? "salida" : "entrada";
+  window.location.assign(`/mensajes/${encodeURIComponent(id)}?buzon=${targetMailbox}`);
 }
 
 async function applyReplyDraft() {
@@ -662,23 +841,38 @@ async function applyReplyDraft() {
   }
 }
 
-for (const input of [globalSearch, messageSearch]) {
+for (const input of [globalSearch, messageSearch, subjectFilter, bodyFilter]) {
   input?.addEventListener("input", () => {
     if (input === globalSearch && messageSearch) messageSearch.value = input.value;
     if (input === messageSearch && globalSearch) globalSearch.value = input.value;
+    syncCriteriaUi();
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => loadInbox(1), 250);
+  });
+  input?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    clearTimeout(searchTimer);
+    loadInbox(1);
   });
 }
 
 filterToggle.addEventListener("click", () => {
-  const isOpen = !filterMenu.classList.contains("hidden");
-  filterMenu.classList.toggle("hidden", isOpen);
-  filterToggle.setAttribute("aria-expanded", String(!isOpen));
+  setFilterMenuOpen(filterMenu.classList.contains("hidden"));
 });
 
-unreadFilter.addEventListener("change", () => loadInbox(1));
-attachmentFilter.addEventListener("change", () => loadInbox(1));
+searchScope?.addEventListener("change", () => {
+  switchMailbox(searchScope.value);
+});
+unreadFilter.addEventListener("change", () => {
+  syncCriteriaUi();
+  loadInbox(1);
+});
+attachmentFilter.addEventListener("change", () => {
+  syncCriteriaUi();
+  loadInbox(1);
+});
+clearFiltersButton?.addEventListener("click", resetSearchFilters);
 previousPageButton.addEventListener("click", () => {
   if (currentPage > 1) loadInbox(currentPage - 1);
 });
@@ -687,7 +881,7 @@ nextPageButton.addEventListener("click", () => {
 });
 messageList.addEventListener("click", (event) => {
   const button = event.target.closest("[data-message-id]");
-  if (button) openMessage(button.dataset.messageId);
+  if (button) openMessage(button.dataset.messageId, button.dataset.messageMailbox);
 });
 
 document.addEventListener("keydown", (event) => {
@@ -701,10 +895,9 @@ document.querySelectorAll("[data-open-compose]").forEach((button) => {
   button.addEventListener("click", openCompose);
 });
 document.querySelectorAll("[data-open-mailbox]").forEach((button) => {
-  button.addEventListener("click", () => {
-    const mailbox = button.dataset.openMailbox;
-    const path = mailbox === "salida" ? "/salida" : "/bandeja";
-    if (window.location.pathname !== path) window.location.assign(path);
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    switchMailbox(button.dataset.openMailbox, { openCriteria: button.dataset.openMailbox === "general" });
   });
 });
 document.querySelector("#close-compose").addEventListener("click", closeCompose);
@@ -898,14 +1091,14 @@ document.querySelectorAll("[data-coming-soon]").forEach((button) => {
 });
 
 window.addEventListener("mensaje-nuevo", (event) => {
-  if (currentMailbox !== "entrada") return;
+  if (currentMailbox === "salida") return;
   const sender = event.detail?.remitente ?? "un usuario";
   showToast(`Nuevo mensaje de ${sender}.`);
   loadInbox(1, { quiet: true });
 });
 
 window.addEventListener("realtime-connected", () => {
-  if (currentMailbox === "entrada") loadInbox(1, { quiet: true });
+  if (currentMailbox !== "salida") loadInbox(1, { quiet: true });
 });
 
 logoutButton.addEventListener("click", async () => {
@@ -945,13 +1138,13 @@ async function loadCurrentUser() {
 
 loadCurrentUser().then((authenticated) => {
   if (!authenticated) return;
+  applyUrlFilters();
   configureMailbox();
   loadInbox(1);
-  const navigationParams = new URLSearchParams(window.location.search);
-  if (navigationParams.has("responder")) {
+  if (initialUrlParams.has("responder")) {
     applyReplyDraft();
-  } else if (navigationParams.has("redactar")) {
-    window.history.replaceState(null, "", "/bandeja");
+  } else if (initialUrlParams.has("redactar")) {
+    window.history.replaceState(null, "", MAILBOX_META[currentMailbox].path);
     openCompose();
   }
   const refreshIfVisible = () => {
