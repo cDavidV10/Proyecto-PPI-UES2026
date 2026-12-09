@@ -11,13 +11,18 @@
     "prestart": "npm run build:css",
     "start": "node --env-file-if-exists=.env ./server/index.js",
     "start:docker": "node ./server/index.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "db:migrate-passwords": "node --env-file-if-exists=.env ./db/migrate-passwords.js",
+    "db:seed": "node --env-file-if-exists=.env ./db/seed.js",
+    "db:setup-app-user": "node --env-file-if-exists=.env ./db/setup-app-user.js",
+    "test": "node --test --test-concurrency=1 ./tests/*.test.js",
+    "test:pnf": "node --env-file-if-exists=.env ./tests/pnf-docker.mjs"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "@socket.io/redis-adapter": "^8.3.0",
+    "bcryptjs": "^3.0.3",
     "express": "^5.3.0",
     "pg": "^8.23.1",
     "redis": "^6.4.0",

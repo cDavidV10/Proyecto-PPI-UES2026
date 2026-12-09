@@ -6,9 +6,17 @@ import { requireApiAuth } from "../server/session.js";
 export const admin = Router();
 
 admin.use(requireApiAuth);
-admin.use((req, res, next) => {
+admin.use(async (req, res, next) => {
   if (req.authenticatedUser.role !== "ADMINISTRADOR") {
-    return res.status(403).json({ message: "Esta sección está disponible solo para administradores." });
+    await pool.query(
+      `INSERT INTO public.registros_auditoria (id_usuario, tipo_evento, resultado, detalle)
+       VALUES ($1, 'ADMIN_ACCESO_DENEGADO', 'DENEGADO', $2)`,
+      [req.authenticatedUser.id, `${req.method} ${req.originalUrl}`],
+    ).catch(() => {});
+    return res.status(403).json({
+      codigo: "SIN_PERMISO",
+      message: "Esta sección está disponible solo para administradores.",
+    });
   }
   return next();
 });

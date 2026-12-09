@@ -96,6 +96,55 @@ export async function checkRedisConnection() {
   }
 }
 
+export async function registerActiveSession({ jti, userId, role, expiresAt }) {
+  if (!redisConfig.enabled) return true;
+  const active = getRedisClient();
+  if (!active) return false;
+  const ttlSeconds = Math.max(1, Number(expiresAt) - Math.floor(Date.now() / 1000));
+  try {
+    await active.set(
+      `session:active:${jti}`,
+      JSON.stringify({ userId, role, expiresAt }),
+      { EX: ttlSeconds },
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function revokeSession(jti, expiresAt) {
+  if (!redisConfig.enabled) return true;
+  const active = getRedisClient();
+  if (!active) return false;
+  const ttlSeconds = Math.max(1, Number(expiresAt) - Math.floor(Date.now() / 1000));
+  try {
+    await Promise.all([
+      active.set(`session:revoked:${jti}`, "1", { EX: ttlSeconds }),
+      active.del(`session:active:${jti}`),
+    ]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function validateSessionState(jti) {
+  if (!redisConfig.enabled) return "valid";
+  const active = getRedisClient();
+  if (!active) return "unavailable";
+  try {
+    const [revoked, sessionEntry] = await Promise.all([
+      active.get(`session:revoked:${jti}`),
+      active.get(`session:active:${jti}`),
+    ]);
+    if (revoked || !sessionEntry) return "revoked";
+    return "valid";
+  } catch {
+    return "unavailable";
+  }
+}
+
 export async function claimChatRelay(messageId) {
   const active = getRedisClient();
   if (!active) return null;
