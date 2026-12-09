@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../server/database.js";
+import { censorText } from "../server/moderation.js";
 import { requireApiAuth } from "../server/session.js";
 
 export const chat = Router();
@@ -391,11 +392,17 @@ chat.post("/conversaciones/:id/mensajes", async (req, res) => {
       return res.status(404).json({ message: "No tienes acceso a esa conversación." });
     }
 
+    const contentResult = await censorText(client, parsedBody.data.contenido);
+    if (contentResult.value.length > 10000) {
+      await client.query("ROLLBACK");
+      return invalid(res, "El mensaje excede el límite de caracteres al aplicar el enmascaramiento.");
+    }
+
     const insertedResult = await client.query(
       `INSERT INTO public.mensajes_chat (id_conversacion, id_remitente, contenido)
        VALUES ($1, $2, $3)
        RETURNING id_mensaje_chat::text AS id_mensaje_chat, fecha_envio`,
-      [conversationId.data, userId, parsedBody.data.contenido],
+      [conversationId.data, userId, contentResult.value],
     );
     const inserted = insertedResult.rows[0];
     const participantResult = await client.query(
@@ -408,7 +415,7 @@ chat.post("/conversaciones/:id/mensajes", async (req, res) => {
     await client.query(
       `INSERT INTO public.registros_auditoria (id_usuario, tipo_evento, resultado, detalle)
        VALUES ($1, 'ENVIO_CHAT', 'EXITO', $2)`,
-      [userId, `id_conversacion=${conversationId.data}; id_mensaje=${inserted.id_mensaje_chat}`],
+      [userId, `id_conversacion=${conversationId.data}; id_mensaje=${inserted.id_mensaje_chat}; terminos_enmascarados=${contentResult.changed}`],
     );
     await client.query(
       "SELECT pg_notify('chat_message', $1)",
@@ -421,10 +428,14 @@ chat.post("/conversaciones/:id/mensajes", async (req, res) => {
       id_mensaje_chat: inserted.id_mensaje_chat,
       id_remitente: userId,
       remitente: accessResult.rows[0].nombre_completo,
-      contenido: parsedBody.data.contenido,
+      contenido: contentResult.value,
       fecha_envio: inserted.fecha_envio,
     };
-    return res.status(201).json({ ...payload, tipo: participantResult.rows[0].tipo });
+    return res.status(201).json({
+      ...payload,
+      tipo: participantResult.rows[0].tipo,
+      terminos_enmascarados: contentResult.changed,
+    });
   } catch (error) {
     if (client) await client.query("ROLLBACK").catch(() => {});
     console.error("No se pudo enviar el mensaje de chat:", error.code ?? error.name ?? "Error");

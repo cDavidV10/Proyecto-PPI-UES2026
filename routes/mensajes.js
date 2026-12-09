@@ -1,9 +1,16 @@
 import express, { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { mkdir, open, realpath, stat, unlink } from "node:fs/promises";
-import { basename, extname, isAbsolute, relative, resolve, sep } from "node:path";
+import { unlink } from "node:fs/promises";
+import { basename, extname } from "node:path";
 import { z } from "zod";
+import {
+  buildAttachmentHeaders,
+  ensureAttachmentsDataTable,
+  persistAttachment,
+  resolveAttachmentBinary,
+} from "../server/attachments.js";
 import { pool } from "../server/database.js";
+import { loadActiveProhibitedTerms, maskProhibitedTerms } from "../server/moderation.js";
 import { requireApiAuth } from "../server/session.js";
 
 export const mensajes = Router();
@@ -198,65 +205,6 @@ const sendMessageSchema = z.object({
   }
 });
 
-function normalizedTextWithOffsets(value) {
-  let normalized = "";
-  const starts = [];
-  const ends = [];
-
-  for (let offset = 0; offset < value.length;) {
-    const character = String.fromCodePoint(value.codePointAt(offset));
-    const nextOffset = offset + character.length;
-    const folded = character.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es-SV");
-    for (const foldedCharacter of folded) {
-      if (/\s/u.test(foldedCharacter)) {
-        if (normalized.endsWith(" ")) {
-          ends[ends.length - 1] = nextOffset;
-        } else {
-          normalized += " ";
-          starts.push(offset);
-          ends.push(nextOffset);
-        }
-        continue;
-      }
-      normalized += foldedCharacter;
-      for (let index = 0; index < foldedCharacter.length; index += 1) {
-        starts.push(offset);
-        ends.push(nextOffset);
-      }
-    }
-    offset = nextOffset;
-  }
-
-  return { normalized, starts, ends };
-}
-
-function maskProhibitedTerms(value, terms) {
-  const mappedText = normalizedTextWithOffsets(value);
-  const spans = [];
-  const orderedTerms = terms
-    .map((term) => ({ ...term, pattern: normalizedTextWithOffsets(term.termino.trim()).normalized.trim() }))
-    .filter((term) => term.pattern.length > 0)
-    .sort((left, right) => right.pattern.length - left.pattern.length);
-
-  for (const term of orderedTerms) {
-    const escapedPattern = term.pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
-    const matcher = new RegExp(`(?<![\\p{L}\\p{N}])${escapedPattern}(?![\\p{L}\\p{N}])`, "gu");
-    for (const match of mappedText.normalized.matchAll(matcher)) {
-      const start = mappedText.starts[match.index];
-      const end = mappedText.ends[match.index + match[0].length - 1];
-      if (start === undefined || end === undefined) continue;
-      if (spans.some((span) => start < span.end && end > span.start)) continue;
-      spans.push({ start, end, mask: term.mascara || "****" });
-    }
-  }
-
-  let masked = value;
-  for (const span of spans.sort((left, right) => right.start - left.start)) {
-    masked = `${masked.slice(0, span.start)}${span.mask}${masked.slice(span.end)}`;
-  }
-  return { value: masked, changed: spans.length > 0 };
-}
-
 mensajes.use(requireApiAuth);
 
 mensajes.get("/destinatarios", async (req, res) => {
@@ -320,6 +268,7 @@ mensajes.post("/enviar", receiveMultipart, async (req, res) => {
   let transactionCommitted = false;
 
   try {
+    if (attachments.length > 0) await ensureAttachmentsDataTable();
     client = await pool.connect();
     await client.query("BEGIN");
 
@@ -415,14 +364,9 @@ mensajes.post("/enviar", receiveMultipart, async (req, res) => {
       });
     }
 
-    const termsResult = await client.query(
-      `SELECT termino, mascara
-       FROM public.terminos_prohibidos
-       WHERE activo = TRUE
-       ORDER BY char_length(termino) DESC`,
-    );
-    const subjectResult = maskProhibitedTerms(subject, termsResult.rows);
-    const bodyResult = maskProhibitedTerms(body, termsResult.rows);
+    const activeTerms = await loadActiveProhibitedTerms(client);
+    const subjectResult = maskProhibitedTerms(subject, activeTerms);
+    const bodyResult = maskProhibitedTerms(body, activeTerms);
     if (subjectResult.value.length > 150 || bodyResult.value.length > 10000) {
       await client.query("ROLLBACK");
       return res.status(422).json({ message: "El mensaje excede el límite de caracteres al aplicar el enmascaramiento." });
@@ -448,24 +392,22 @@ mensajes.post("/enviar", receiveMultipart, async (req, res) => {
     const message = messageResult.rows[0];
 
     if (attachments.length > 0) {
-      const storageRoot = resolve(process.env.ATTACHMENTS_DIRECTORY?.trim() || "storage/attachments");
-      await mkdir(storageRoot, { recursive: true });
       for (const file of attachments) {
         const storageName = `${randomUUID()}${file.extension}`;
-        const storagePath = resolve(storageRoot, storageName);
-        const storageFile = await open(storagePath, "wx", 0o600);
-        storedFilePaths.push(storagePath);
-        try {
-          await storageFile.writeFile(file.data);
-        } finally {
-          await storageFile.close();
-        }
-        await client.query(
+        const attachmentResult = await client.query(
           `INSERT INTO public.adjuntos
              (id_mensaje, nombre_original, extension, tamano_bytes, ruta_almacenamiento, estado_seguridad)
-           VALUES ($1, $2, $3, $4, $5, 'APROBADO')`,
+           VALUES ($1, $2, $3, $4, $5, 'APROBADO')
+           RETURNING id_adjunto::text AS id_adjunto`,
           [message.id_mensaje, file.nombreOriginal, file.extension, file.size, storageName],
         );
+        await persistAttachment({
+          client,
+          idAdjunto: attachmentResult.rows[0].id_adjunto,
+          storageName,
+          data: file.data,
+          storedFilePaths,
+        });
       }
     }
 
@@ -1006,7 +948,10 @@ mensajes.get("/:mailbox/:id/anexos/:attachmentId", async (req, res) => {
 
   try {
     const result = await pool.query(
-      `SELECT a.nombre_original, a.ruta_almacenamiento
+      `SELECT a.id_adjunto::text AS id_adjunto,
+              a.nombre_original,
+              a.extension,
+              a.ruta_almacenamiento
        FROM public.adjuntos a
        JOIN public.entregas_mensaje e ON e.id_mensaje = a.id_mensaje
        JOIN public.buzones b ON b.id_buzon = e.id_buzon
@@ -1027,24 +972,28 @@ mensajes.get("/:mailbox/:id/anexos/:attachmentId", async (req, res) => {
       return res.status(404).json({ message: "No se encontró un anexo disponible para este mensaje." });
     }
 
-    const storageRoot = resolve(process.env.ATTACHMENTS_DIRECTORY?.trim() || "storage/attachments");
-    const storedPath = result.rows[0].ruta_almacenamiento;
-    const targetPath = isAbsolute(storedPath) ? resolve(storedPath) : resolve(storageRoot, storedPath);
-    const rootRealPath = await realpath(storageRoot);
-    const targetRealPath = await realpath(targetPath);
-    const relativePath = relative(rootRealPath, targetRealPath);
-    if (!relativePath || relativePath === ".." || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath)) {
+    const row = result.rows[0];
+    const resolved = await resolveAttachmentBinary({
+      idAdjunto: row.id_adjunto,
+      rutaAlmacenamiento: row.ruta_almacenamiento,
+    });
+    if (!resolved) {
       return res.status(404).json({ message: "No se encontró el archivo solicitado." });
     }
-    const fileInfo = await stat(targetRealPath);
-    if (!fileInfo.isFile()) return res.status(404).json({ message: "No se encontró el archivo solicitado." });
+
+    const inlineRequested = req.query.disposicion === "inline" || req.query.inline === "1" || req.query.inline === "true";
+    const { contentType, contentDisposition } = buildAttachmentHeaders({
+      nombreOriginal: row.nombre_original,
+      extension: row.extension,
+      inlineRequested,
+    });
 
     res.setHeader("Cache-Control", "private, no-store");
-    return res.download(targetRealPath, result.rows[0].nombre_original, (error) => {
-      if (error && !res.headersSent) {
-        res.status(404).json({ message: "No se pudo descargar el anexo." });
-      }
-    });
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Content-Disposition", contentDisposition);
+    res.setHeader("Content-Length", String(resolved.buffer.length));
+    return res.status(200).send(resolved.buffer);
   } catch (error) {
     console.error("No se pudo descargar el anexo:", error.code ?? error.name ?? "Error");
     return res.status(404).json({ message: "No se encontró el archivo solicitado." });

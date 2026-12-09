@@ -1,4 +1,21 @@
+import { hostname } from "node:os";
+
+function parseTrustProxy(value) {
+  if (value === undefined || value.trim() === "") return 1;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "true") return true;
+  if (normalized === "false") return false;
+  const numeric = Number(normalized);
+  return Number.isNaN(numeric) ? value.trim() : numeric;
+}
+
 export const PORT = Number(process.env.APP_PORT ?? process.env.PORT ?? 3000);
+
+export const appConfig = {
+  nodeName: process.env.NODE_NAME?.trim() || hostname(),
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
+  attachmentsDirectory: process.env.ATTACHMENTS_DIRECTORY?.trim() || "storage/attachments",
+};
 
 export const databaseConfig = {
   host: process.env.DB_HOST,
@@ -19,4 +36,25 @@ export const authConfig = {
   cookieSecure: process.env.AUTH_COOKIE_SECURE === undefined
     ? process.env.APP_ENTORNO?.toUpperCase() !== "DESARROLLO"
     : process.env.AUTH_COOKIE_SECURE.toLowerCase() === "true",
+};
+
+const redisUrl = process.env.REDIS_URL?.trim() || "";
+const redisHost = process.env.REDIS_HOST?.trim() || "";
+
+export const redisConfig = {
+  enabled: Boolean(redisUrl || redisHost),
+  url: redisUrl,
+  host: redisHost || "127.0.0.1",
+  port: Number(process.env.REDIS_PORT ?? 6379),
+  password: process.env.REDIS_PASSWORD?.trim() || "",
+  db: Number(process.env.REDIS_DB ?? 0),
+  eventsChannel: process.env.REDIS_EVENTS_CHANNEL?.trim() || "ues:mensajeria:eventos",
+};
+
+export const externalConfig = {
+  apiKey: process.env.EXTERNAL_API_KEY?.trim() || "",
+  corsOrigins: (process.env.CORS_ORIGINS ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
 };

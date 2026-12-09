@@ -1,31 +1,43 @@
 import express, { json, static as static_ } from "express";
+import { mkdir } from "node:fs/promises";
 import { createServer } from "node:http";
+import { resolve } from "node:path";
+import { createAdapter } from "@socket.io/redis-adapter";
 import { Server } from "socket.io";
-import { PORT } from "./config.js";
+import { PORT, appConfig } from "./config.js";
 import { createNotificationClient, pool } from "./database.js";
+import { claimChatRelay, closeRedis, initRedis } from "./redis.js";
 import { readSessionInfo } from "./session.js";
 import { admin } from "../routes/admin.js";
 import { auth } from "../routes/auth.js";
 import { chat } from "../routes/chat.js";
 import { contactos } from "../routes/contactos.js";
 import { grupos } from "../routes/grupos.js";
+import { healthRouter, integracion } from "../routes/integracion.js";
 import { mensajes } from "../routes/mensajes.js";
 import { mensajeria } from "../routes/mensajeria.js";
 import { notificaciones } from "../routes/notificaciones.js";
 
 const app = express();
+app.set("trust proxy", appConfig.trustProxy);
+
 const httpServer = createServer(app);
 const io = new Server(httpServer);
 app.locals.db = pool;
 app.locals.io = io;
 let chatRelayReady = false;
+let shuttingDown = false;
 
 io.use(async (socket, next) => {
   const origin = socket.handshake.headers.origin;
   if (origin) {
     try {
       const originHost = new URL(origin).host.toLowerCase();
-      const requestHost = socket.request.headers.host?.toLowerCase();
+      const forwardedHost = String(socket.request.headers["x-forwarded-host"] ?? "")
+        .split(",")[0]
+        .trim()
+        .toLowerCase();
+      const requestHost = (forwardedHost || socket.request.headers.host || "").toLowerCase();
       if (!requestHost || originHost !== requestHost) {
         next(new Error("unauthorized"));
         return;
@@ -76,7 +88,7 @@ let chatListenerRetry;
 function setChatRelayReady(ready) {
   if (chatRelayReady === ready) return;
   chatRelayReady = ready;
-  io.emit("chat:relay_status", { connected: ready });
+  io.local.emit("chat:relay_status", { connected: ready });
 }
 
 async function relayChatMessage(notification) {
@@ -88,6 +100,9 @@ async function relayChatMessage(notification) {
   }
   if (!/^[1-9]\d{0,18}$/.test(identity.id_conversacion ?? "")
     || !/^[1-9]\d{0,18}$/.test(identity.id_mensaje_chat ?? "")) return;
+
+  const relayClaim = await claimChatRelay(identity.id_mensaje_chat);
+  if (relayClaim === false) return;
 
   try {
     const result = await pool.query(
@@ -107,9 +122,10 @@ async function relayChatMessage(notification) {
        WHERE m.id_conversacion = $1 AND m.id_mensaje_chat = $2`,
       [identity.id_conversacion, identity.id_mensaje_chat],
     );
+    const emitter = relayClaim === true ? io : io.local;
     for (const row of result.rows) {
       const { id_destinatario, ...message } = row;
-      io.to(`user:${id_destinatario}`).emit("chat:mensaje_nuevo", message);
+      emitter.to(`user:${id_destinatario}`).emit("chat:mensaje_nuevo", message);
     }
   } catch (error) {
     console.error("No se pudo retransmitir el evento de chat:", error.code ?? error.name ?? "Error");
@@ -117,7 +133,7 @@ async function relayChatMessage(notification) {
 }
 
 function scheduleChatListenerRetry() {
-  if (chatListenerRetry) return;
+  if (chatListenerRetry || shuttingDown) return;
   chatListenerRetry = setTimeout(() => {
     chatListenerRetry = undefined;
     connectChatNotificationListener();
@@ -126,11 +142,11 @@ function scheduleChatListenerRetry() {
 }
 
 async function connectChatNotificationListener() {
-  if (chatNotificationListener) return;
+  if (chatNotificationListener || shuttingDown) return;
   const listener = createNotificationClient();
   let retryScheduled = false;
   const recover = () => {
-    if (retryScheduled) return;
+    if (retryScheduled || shuttingDown) return;
     retryScheduled = true;
     if (chatNotificationListener === listener) chatNotificationListener = undefined;
     setChatRelayReady(false);
@@ -160,20 +176,60 @@ async function connectChatNotificationListener() {
   }
 }
 
-connectChatNotificationListener();
-
+app.use((_req, res, next) => {
+  res.setHeader("X-App-Node", appConfig.nodeName);
+  next();
+});
 app.use(json({ limit: "48kb" }));
 app.use(express.urlencoded({ extended: true }));
+app.use("/", healthRouter);
 app.use("/", mensajeria);
 app.use("/api/v1/auth", auth);
 app.use("/api/v1/admin", admin);
 app.use("/api/v1/chat", chat);
 app.use("/api/v1/contactos", contactos);
 app.use("/api/v1/grupos", grupos);
+app.use("/api/v1/integracion", integracion);
+app.use("/api/v1/externo", integracion);
 app.use("/api/v1/mensajes", mensajes);
 app.use("/api/v1/notificaciones", notificaciones);
 app.use(static_(process.cwd() + "/client"));
 
-httpServer.listen(PORT, () => {
-  console.log(`Server running in port ${PORT}`);
+async function startServer() {
+  await mkdir(resolve(appConfig.attachmentsDirectory), { recursive: true });
+
+  const redis = await initRedis();
+  if (redis.enabled && redis.pubClient && redis.subClient) {
+    io.adapter(createAdapter(redis.pubClient, redis.subClient));
+  }
+
+  connectChatNotificationListener();
+
+  httpServer.listen(PORT, "0.0.0.0", () => {
+    console.log(`Server (${appConfig.nodeName}) running on 0.0.0.0:${PORT}`);
+  });
+}
+
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`Recibida señal ${signal}, cerrando nodo ${appConfig.nodeName}...`);
+  if (chatListenerRetry) clearTimeout(chatListenerRetry);
+
+  await Promise.allSettled([
+    chatNotificationListener?.end(),
+    new Promise((resolveClose) => io.close(() => resolveClose())),
+    new Promise((resolveHttp) => httpServer.close(() => resolveHttp())),
+    closeRedis(),
+    pool.end(),
+  ]);
+  process.exit(0);
+}
+
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));
+
+startServer().catch((error) => {
+  console.error("Error fatal iniciando el servidor:", error);
+  process.exit(1);
 });

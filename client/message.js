@@ -73,11 +73,6 @@ function setMailboxNavigation() {
     item.classList.toggle("text-[#697386]", !active);
     if (active) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
-    const dot = item.querySelector("span.size-1\\.5");
-    if (dot) {
-      dot.classList.toggle("bg-[#870000]", active);
-      dot.classList.toggle("bg-[#bdc4ce]", !active);
-    }
   }
 }
 
@@ -88,9 +83,154 @@ function renderRecipients(recipients, role) {
     .join(", ") || "—";
 }
 
+const IMAGE_PREVIEW_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
+const DOCUMENT_PREVIEW_EXTENSIONS = new Set([".pdf", ".txt", ".csv"]);
+let activePreviewDialog = null;
+
+function isPreviewableExtension(extension) {
+  const normalized = String(extension ?? "").toLowerCase();
+  return IMAGE_PREVIEW_EXTENSIONS.has(normalized) || DOCUMENT_PREVIEW_EXTENSIONS.has(normalized);
+}
+
+function closeAttachmentPreview() {
+  if (!activePreviewDialog) return;
+  const { overlay, objectUrl, keyHandler } = activePreviewDialog;
+  document.removeEventListener("keydown", keyHandler);
+  overlay.remove();
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  activePreviewDialog = null;
+}
+
+async function readErrorMessage(response, fallback) {
+  try {
+    const payload = await response.json();
+    if (payload?.message) return payload.message;
+  } catch {
+    // Ignore non-JSON error responses and fall back to default message.
+  }
+  return fallback;
+}
+
+async function fetchAttachmentBlob(url, fallbackError) {
+  const response = await fetch(url, { credentials: "same-origin" });
+  if (response.status === 401) {
+    window.location.replace("/");
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, fallbackError));
+  }
+  return response.blob();
+}
+
+function triggerBlobDownload(blob, filename) {
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = filename;
+  link.className = "hidden";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+}
+
+async function openAttachmentPreview(attachment, baseUrl) {
+  closeAttachmentPreview();
+  const blob = await fetchAttachmentBlob(`${baseUrl}?disposicion=inline`, "No se pudo abrir el anexo.");
+  if (!blob) return;
+
+  const normalizedExt = String(attachment.extension ?? "").toLowerCase();
+  const objectUrl = URL.createObjectURL(blob);
+
+  const overlay = document.createElement("div");
+  overlay.className = "fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", `Vista previa de ${attachment.nombre_original}`);
+
+  const panel = document.createElement("div");
+  panel.className = "flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-[#e1e5eb] bg-white shadow-2xl";
+
+  const header = document.createElement("div");
+  header.className = "flex flex-wrap items-center justify-between gap-3 border-b border-[#e1e5eb] bg-[#f8f9fb] px-4 py-3";
+
+  const title = document.createElement("h3");
+  title.className = "min-w-0 flex-1 truncate text-sm font-semibold text-[#252932]";
+  title.textContent = attachment.nombre_original;
+  title.title = attachment.nombre_original;
+
+  const actions = document.createElement("div");
+  actions.className = "flex shrink-0 items-center gap-2";
+
+  const openTabLink = document.createElement("a");
+  openTabLink.href = `${baseUrl}?disposicion=inline`;
+  openTabLink.target = "_blank";
+  openTabLink.rel = "noopener noreferrer";
+  openTabLink.className = "rounded-lg border border-[#d6dce5] bg-white px-3 py-1.5 text-xs font-medium text-[#343b48] transition hover:border-[#870000] hover:text-[#870000]";
+  openTabLink.textContent = "Abrir en pestaña";
+
+  const downloadBtn = document.createElement("button");
+  downloadBtn.type = "button";
+  downloadBtn.className = "rounded-lg bg-[#870000] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#6d0000]";
+  downloadBtn.textContent = "Descargar";
+  downloadBtn.addEventListener("click", () => triggerBlobDownload(blob, attachment.nombre_original));
+
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.className = "grid size-8 place-items-center rounded-lg text-[#596273] transition hover:bg-[#e9ecf0] hover:text-[#252932]";
+  closeBtn.setAttribute("aria-label", "Cerrar vista previa");
+  closeBtn.textContent = "✕";
+  closeBtn.addEventListener("click", closeAttachmentPreview);
+
+  actions.append(openTabLink, downloadBtn, closeBtn);
+  header.append(title, actions);
+
+  const body = document.createElement("div");
+  body.className = "flex-1 overflow-auto bg-[#f4f5f7] p-4";
+
+  if (IMAGE_PREVIEW_EXTENSIONS.has(normalizedExt)) {
+    const img = document.createElement("img");
+    img.src = objectUrl;
+    img.alt = attachment.nombre_original;
+    img.className = "mx-auto max-h-[72vh] max-w-full rounded-lg bg-white object-contain shadow-sm";
+    body.append(img);
+  } else if (normalizedExt === ".pdf") {
+    const frame = document.createElement("iframe");
+    frame.src = objectUrl;
+    frame.title = attachment.nombre_original;
+    frame.className = "h-[72vh] w-full rounded-lg border border-[#e1e5eb] bg-white";
+    body.append(frame);
+  } else {
+    const textPreview = document.createElement("pre");
+    textPreview.className = "max-h-[72vh] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[#e1e5eb] bg-white p-4 text-xs text-[#252932]";
+    textPreview.textContent = await blob.text();
+    body.append(textPreview);
+  }
+
+  const keyHandler = (event) => {
+    if (event.key === "Escape") closeAttachmentPreview();
+  };
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay) closeAttachmentPreview();
+  });
+  document.addEventListener("keydown", keyHandler);
+
+  panel.append(header, body);
+  overlay.append(panel);
+  document.body.append(overlay);
+  activePreviewDialog = { overlay, objectUrl, keyHandler };
+}
+
+async function handleDownloadAttachment(attachment, baseUrl) {
+  const blob = await fetchAttachmentBlob(baseUrl, "No se pudo descargar el anexo.");
+  if (!blob) return;
+  triggerBlobDownload(blob, attachment.nombre_original);
+}
+
 function renderAttachment(attachment) {
   const item = document.createElement("li");
-  item.className = "flex w-full max-w-[280px] items-center gap-3 rounded-xl border border-[#e1e5eb] bg-[#f8f9fb] px-3 py-3";
+  item.className = "flex w-full max-w-[340px] items-center gap-3 rounded-xl border border-[#e1e5eb] bg-[#f8f9fb] px-3 py-3";
 
   const badge = document.createElement("span");
   badge.className = "grid size-10 shrink-0 place-items-center rounded-lg bg-[#e9ecf0] text-[9px] font-bold uppercase text-[#596273]";
@@ -108,13 +248,55 @@ function renderAttachment(attachment) {
   info.append(name, metadata);
 
   if (attachment.estado_seguridad === "APROBADO") {
-    const download = document.createElement("a");
-    download.className = "grid size-9 shrink-0 place-items-center rounded-lg text-[#343b48] transition hover:bg-white hover:text-[#870000]";
-    download.href = `/api/v1/mensajes/${currentMailbox}/${encodeURIComponent(messageId)}/anexos/${encodeURIComponent(attachment.id_adjunto)}`;
+    const baseUrl = `/api/v1/mensajes/${currentMailbox}/${encodeURIComponent(messageId)}/anexos/${encodeURIComponent(attachment.id_adjunto)}`;
+    const previewable = isPreviewableExtension(attachment.extension);
+
+    const openPrimary = async () => {
+      try {
+        if (previewable) await openAttachmentPreview(attachment, baseUrl);
+        else await handleDownloadAttachment(attachment, baseUrl);
+      } catch (error) {
+        showToast(error.message ?? "No se pudo abrir el anexo.");
+      }
+    };
+
+    const cardButton = document.createElement("button");
+    cardButton.type = "button";
+    cardButton.className = "flex min-w-0 flex-1 items-center gap-3 text-left transition hover:text-[#870000]";
+    cardButton.title = previewable ? `Abrir ${attachment.nombre_original}` : `Descargar ${attachment.nombre_original}`;
+    cardButton.addEventListener("click", openPrimary);
+    cardButton.append(badge, info);
+
+    const actions = document.createElement("div");
+    actions.className = "flex shrink-0 items-center gap-1";
+
+    if (previewable) {
+      const openButton = document.createElement("button");
+      openButton.type = "button";
+      openButton.className = "grid size-8 place-items-center rounded-lg text-[#343b48] transition hover:bg-white hover:text-[#870000]";
+      openButton.setAttribute("aria-label", `Abrir ${attachment.nombre_original}`);
+      openButton.title = "Abrir archivo";
+      openButton.innerHTML = '<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4"><path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /><circle cx="10" cy="10" r="2.2" stroke="currentColor" stroke-width="1.6" /></svg>';
+      openButton.addEventListener("click", openPrimary);
+      actions.append(openButton);
+    }
+
+    const download = document.createElement("button");
+    download.type = "button";
+    download.className = "grid size-8 place-items-center rounded-lg text-[#343b48] transition hover:bg-white hover:text-[#870000]";
     download.setAttribute("aria-label", `Descargar ${attachment.nombre_original}`);
     download.title = "Descargar archivo";
     download.innerHTML = '<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4"><path d="M10 2.5v9m0 0 3.5-3.5M10 11.5 6.5 8M3 14v2.5h14V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>';
-    item.append(badge, info, download);
+    download.addEventListener("click", async () => {
+      try {
+        await handleDownloadAttachment(attachment, baseUrl);
+      } catch (error) {
+        showToast(error.message ?? "No se pudo descargar el anexo.");
+      }
+    });
+    actions.append(download);
+
+    item.append(cardButton, actions);
   } else {
     const state = document.createElement("span");
     state.className = "max-w-16 text-right text-[9px] font-semibold uppercase leading-3 text-[#8a929e]";

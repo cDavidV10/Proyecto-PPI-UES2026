@@ -41,17 +41,18 @@ fetch("/api/v1/auth/session", { credentials: "same-origin" })
       const sidebar = nav.classList.contains("space-y-1");
       const link = document.createElement("a");
       link.href = "/admin";
-      link.textContent = "Administración";
       link.className = sidebar
         ? "flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]"
         : mobile
-          ? "shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]"
-          : "rounded-lg px-3 py-2 text-sm text-[#697386] hover:bg-[#f7f8fa]";
-      if (sidebar) {
-        const dot = document.createElement("span");
-        dot.className = "size-1.5 rounded-full bg-[#bdc4ce]";
-        link.prepend(dot);
-      }
+          ? "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]"
+          : "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[#697386] hover:bg-[#f7f8fa]";
+      const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      icon.setAttribute("aria-hidden", "true");
+      icon.setAttribute("viewBox", "0 0 24 24");
+      icon.setAttribute("fill", "none");
+      icon.setAttribute("class", mobile ? "size-3.5 shrink-0" : "size-4 shrink-0");
+      icon.innerHTML = '<path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />';
+      link.append(icon, document.createTextNode("Administración"));
       nav.append(link);
     }
   })

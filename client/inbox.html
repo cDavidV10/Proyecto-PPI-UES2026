@@ -64,13 +64,34 @@
         </div>
 
         <nav aria-label="Navegación móvil" class="flex gap-1 overflow-x-auto border-t border-[#eef0f3] px-3 py-2 md:hidden">
-          <a href="/bandeja" class="shrink-0 rounded-lg bg-[#fff0f0] px-3 py-2 text-xs font-semibold text-[#870000]">Entrada</a>
-          <button type="button" data-open-mailbox="salida" data-mailbox-nav="salida" class="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">Salida</button>
-          <button type="button" data-open-compose class="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">Redactar</button>
-          <button type="button" data-coming-soon="La búsqueda estará disponible próximamente." class="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">Búsqueda</button>
-          <a href="/contactos" class="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">Contactos</a>
-          <a href="/grupos" class="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">Grupos</a>
-          <a href="/chat" class="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">Chat</a>
+          <a href="/bandeja" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#fff0f0] px-3 py-2 text-xs font-semibold text-[#870000]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M4 13h4.5l1.5 2h4l1.5-2H20M12 4v7m0 0-3-3m3 3 3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Entrada
+          </a>
+          <button type="button" data-open-mailbox="salida" data-mailbox-nav="salida" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Salida
+          </button>
+          <button type="button" data-open-compose class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6M18.5 3.5a2.12 2.12 0 0 1 3 3L12 16l-4 1 1-4 9.5-9.5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Redactar
+          </button>
+          <a href="/contactos" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8" /><circle cx="10" cy="10.5" r="2.5" stroke="currentColor" stroke-width="1.8" /><path d="M6.5 16.5a4 4 0 0 1 7 0M16 9h2.5M16 13h2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+            Contactos
+          </a>
+          <a href="/grupos" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Grupos
+          </a>
+          <a href="/chat" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M4 5h16v12H9l-5 3V5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+            Chat
+          </a>
+          <a href="/perfil" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" /><circle cx="12" cy="9.5" r="2.75" stroke="currentColor" stroke-width="1.8" /><path d="M7.5 18a5.2 5.2 0 0 1 9 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+            Mi perfil
+          </a>
         </nav>
       </header>
 
@@ -79,20 +100,41 @@
           <p class="px-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#697386]">Menú principal</p>
           <nav aria-label="Menú principal" class="mt-4 space-y-1">
             <a href="/bandeja" aria-current="page" class="relative flex h-11 items-center gap-3 rounded-r-xl bg-[#fff0f0] px-4 text-sm font-semibold text-[#870000] before:absolute before:inset-y-1 before:left-0 before:w-1 before:rounded-full before:bg-[#e35b63]">
-              <span class="size-1.5 rounded-full bg-[#870000]"></span>Entrada
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M4 13h4.5l1.5 2h4l1.5-2H20M12 4v7m0 0-3-3m3 3 3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Entrada
             </a>
-            <button type="button" data-open-mailbox="salida" data-mailbox-nav="salida" class="flex h-11 w-full items-center gap-3 rounded-xl px-4 text-left text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]"><span class="size-1.5 rounded-full bg-[#bdc4ce]"></span>Salida</button>
-            <button type="button" data-open-compose class="flex h-11 w-full items-center gap-3 rounded-xl px-4 text-left text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]"><span class="size-1.5 rounded-full bg-[#bdc4ce]"></span>Redactar</button>
-            <button type="button" data-coming-soon="La búsqueda estará disponible próximamente." class="flex h-11 w-full items-center gap-3 rounded-xl px-4 text-left text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]"><span class="size-1.5 rounded-full bg-[#bdc4ce]"></span>Búsqueda</button>
-            <a href="/contactos" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]"><span class="size-1.5 rounded-full bg-[#bdc4ce]"></span>Contactos</a>
-            <a href="/grupos" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]"><span class="size-1.5 rounded-full bg-[#bdc4ce]"></span>Grupos</a>
-            <a href="/chat" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]"><span class="size-1.5 rounded-full bg-[#bdc4ce]"></span>Chat</a>
+            <button type="button" data-open-mailbox="salida" data-mailbox-nav="salida" class="flex h-11 w-full items-center gap-3 rounded-xl px-4 text-left text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Salida
+            </button>
+            <button type="button" data-open-compose class="flex h-11 w-full items-center gap-3 rounded-xl px-4 text-left text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6M18.5 3.5a2.12 2.12 0 0 1 3 3L12 16l-4 1 1-4 9.5-9.5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Redactar
+            </button>
+            <a href="/contactos" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8" /><circle cx="10" cy="10.5" r="2.5" stroke="currentColor" stroke-width="1.8" /><path d="M6.5 16.5a4 4 0 0 1 7 0M16 9h2.5M16 13h2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+              Contactos
+            </a>
+            <a href="/grupos" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Grupos
+            </a>
+            <a href="/chat" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M4 5h16v12H9l-5 3V5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+              Chat
+            </a>
           </nav>
 
           <div class="mt-auto border-t border-[#e1e5eb] pt-5">
             <p class="px-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#697386]">Cuenta</p>
-            <button type="button" data-coming-soon="El perfil estará disponible próximamente." class="mt-3 flex h-10 w-full items-center rounded-xl px-2.5 text-left text-sm text-[#697386] transition hover:bg-[#f7f8fa]">Mi perfil</button>
-            <button id="logout-button" type="button" class="mt-1 flex h-10 w-full items-center rounded-xl px-2.5 text-left text-sm text-[#697386] transition hover:bg-[#fff0f0] hover:text-[#870000]">Cerrar sesión</button>
+            <a href="/perfil" class="mt-3 flex h-10 w-full items-center gap-3 rounded-xl px-2.5 text-left text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" /><circle cx="12" cy="9.5" r="2.75" stroke="currentColor" stroke-width="1.8" /><path d="M7.5 18a5.2 5.2 0 0 1 9 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+              Mi perfil
+            </a>
+            <button id="logout-button" type="button" class="mt-1 flex h-10 w-full items-center gap-3 rounded-xl px-2.5 text-left text-sm text-[#697386] transition hover:bg-[#fff0f0] hover:text-[#870000]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Cerrar sesión
+            </button>
           </div>
         </aside>
 
@@ -127,8 +169,8 @@
             <section id="mailbox-section" aria-label="Mensajes recibidos" class="mt-4 rounded-2xl border border-[#dfe3e9] bg-white p-4 sm:p-5">
               <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div class="inline-flex w-fit items-center rounded-xl bg-[#f1f2f4] p-1" role="tablist" aria-label="Buzones">
-                  <button type="button" role="tab" data-mailbox-tab="entrada" data-open-mailbox="entrada" aria-selected="true" class="rounded-lg bg-white px-4 py-2 text-xs font-semibold text-[#343b48] shadow-sm"><span id="mailbox-tab-label">Entrada</span>&nbsp; (<span id="inbox-tab-count">0</span>)</button>
-                  <button type="button" role="tab" data-mailbox-tab="salida" aria-selected="false" data-open-mailbox="salida" data-mailbox-nav="salida" class="rounded-lg px-4 py-2 text-xs text-[#697386] transition hover:text-[#343b48]">Salida</button>
+                  <button type="button" role="tab" data-mailbox-tab="entrada" data-open-mailbox="entrada" aria-selected="true" class="rounded-lg bg-white px-4 py-2 text-xs font-semibold text-[#343b48] shadow-sm">Entrada<span id="entrada-tab-count-wrap">&nbsp;(<span id="inbox-tab-count">0</span>)</span></button>
+                  <button type="button" role="tab" data-mailbox-tab="salida" aria-selected="false" data-open-mailbox="salida" data-mailbox-nav="salida" class="rounded-lg px-4 py-2 text-xs text-[#697386] transition hover:text-[#343b48]">Salida<span id="salida-tab-count-wrap" class="hidden">&nbsp;(<span id="outbox-tab-count">0</span>)</span></button>
                 </div>
                 <label class="relative block w-full lg:max-w-[390px]">
                   <span class="sr-only">Buscar en los mensajes</span>
@@ -188,11 +230,11 @@
         <section role="dialog" aria-modal="true" aria-labelledby="compose-title" class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#dfe3e9] bg-white shadow-2xl">
           <header class="flex items-start justify-between gap-4 border-b border-[#e1e5eb] px-5 py-4 sm:px-7">
             <div>
-              <p class="text-xs font-semibold uppercase tracking-[0.12em] text-[#870000]">Mensajer?a interna</p>
+              <p class="text-xs font-semibold uppercase tracking-[0.12em] text-[#870000]">Mensajería interna</p>
               <h2 id="compose-title" class="mt-1 text-xl font-bold text-[#252932]">Nuevo mensaje</h2>
               <p id="compose-from" class="mt-1 text-xs text-[#697386]"></p>
             </div>
-            <button id="close-compose" type="button" aria-label="Cerrar redacci?n" class="grid size-9 shrink-0 place-items-center rounded-lg text-xl text-[#697386] hover:bg-[#f1f2f4]">&times;</button>
+            <button id="close-compose" type="button" aria-label="Cerrar redacción" class="grid size-9 shrink-0 place-items-center rounded-lg text-xl text-[#697386] hover:bg-[#f1f2f4]">&times;</button>
           </header>
           <form id="compose-form" class="space-y-4 px-5 py-5 sm:px-7">
             <div id="to-recipient-group" class="relative">
@@ -203,7 +245,7 @@
               </div>
               <div id="to-recipient-suggestions" role="listbox" class="absolute left-0 right-0 top-full z-20 mt-1 hidden max-h-56 overflow-y-auto rounded-xl border border-[#dfe3e9] bg-white p-1 shadow-xl"></div>
               <div id="to-group-suggestions" role="listbox" aria-label="Grupos de Para" class="absolute left-0 right-0 top-full z-20 mt-1 hidden max-h-56 overflow-y-auto rounded-xl border border-[#dfe3e9] bg-white p-1 shadow-xl"></div>
-              <p class="mt-1 text-[11px] text-[#778092]">Busca y selecciona usuarios activos de la instituci?n. Puedes agregar varios.</p>
+              <p class="mt-1 text-[11px] text-[#778092]">Busca y selecciona usuarios activos de la institución. Puedes agregar varios.</p>
             </div>
 
             <div>

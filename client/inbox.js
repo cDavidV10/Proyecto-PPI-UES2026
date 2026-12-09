@@ -87,7 +87,8 @@ function configureMailbox() {
     ? "Consulta los mensajes que has enviado."
     : "Consulta y organiza los mensajes recibidos.";
   document.querySelector("#total-stat-label").textContent = sent ? "Mensajes enviados" : "Mensajes recibidos";
-  document.querySelector("#mailbox-tab-label").textContent = sent ? "Salida" : "Entrada";
+  document.querySelector("#entrada-tab-count-wrap").classList.toggle("hidden", sent);
+  document.querySelector("#salida-tab-count-wrap").classList.toggle("hidden", !sent);
   document.querySelector("#first-column-label").textContent = sent ? "Destinatarios" : "Remitente";
   document.querySelector("#second-stat-label").textContent = sent ? "Destinatarios" : "Sin leer";
   document.querySelector("#mailbox-section").setAttribute("aria-label", sent ? "Mensajes enviados" : "Mensajes recibidos");
@@ -116,11 +117,6 @@ function configureMailbox() {
     item.classList.toggle("text-[#697386]", !active);
     if (active) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
-    const dot = item.querySelector("span.size-1\\.5");
-    if (dot) {
-      dot.classList.toggle("bg-[#870000]", active);
-      dot.classList.toggle("bg-[#bdc4ce]", !active);
-    }
     if (item.closest("aside")) {
       item.classList.toggle("before:absolute", active);
       item.classList.toggle("before:inset-y-1", active);
@@ -558,7 +554,7 @@ function renderInbox(data) {
     ? data.stats.destinatarios
     : data.stats.no_leidos;
   document.querySelector("#attachment-count").textContent = data.stats.con_adjuntos;
-  document.querySelector("#inbox-tab-count").textContent = data.stats.total;
+  document.querySelector(currentMailbox === "salida" ? "#outbox-tab-count" : "#inbox-tab-count").textContent = data.stats.total;
 
   currentPage = data.pagination.page;
   totalPages = data.pagination.totalPages;

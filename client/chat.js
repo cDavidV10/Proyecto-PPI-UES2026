@@ -364,6 +364,9 @@ chatForm.addEventListener("submit", async (event) => {
     chatInput.value = "";
     renderMessages([result]);
     chatHistory.scrollTop = chatHistory.scrollHeight;
+    if (result.terminos_enmascarados) {
+      showToast("Se enmascararon términos restringidos en tu mensaje.");
+    }
     await loadConversations();
   } catch (error) {
     setError(error.message ?? "No se pudo enviar el mensaje.");
