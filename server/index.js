@@ -48,7 +48,7 @@ io.use(async (socket, next) => {
     }
   }
 
-  const session = readSessionInfo(socket.request);
+  const session = await readSessionInfo(socket.request);
   if (!session) {
     next(new Error("unauthorized"));
     return;
@@ -193,7 +193,15 @@ app.use("/api/v1/integracion", integracion);
 app.use("/api/v1/externo", integracion);
 app.use("/api/v1/mensajes", mensajes);
 app.use("/api/v1/notificaciones", notificaciones);
-app.use(static_(process.cwd() + "/client"));
+app.use(static_(process.cwd() + "/client", {
+  setHeaders(res, filePath) {
+    if (filePath.endsWith(".webmanifest")) {
+      res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
+    } else if (filePath.endsWith("\\sw.js") || filePath.endsWith("/sw.js")) {
+      res.setHeader("Cache-Control", "no-cache");
+    }
+  },
+}));
 
 async function startServer() {
   await mkdir(resolve(appConfig.attachmentsDirectory), { recursive: true });

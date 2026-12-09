@@ -10,4 +10,5 @@ Dockerfile
 docker-compose.yml
 nginx
 scripts
+tests
 README.md

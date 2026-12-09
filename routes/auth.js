@@ -1,8 +1,16 @@
 import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../server/database.js";
+import { verifyPassword } from "../server/passwords.js";
 import { getRedisClient } from "../server/redis.js";
-import { clearSessionCookie, issueSessionCookie, readSession, requireApiAuth } from "../server/session.js";
+import {
+  clearSessionCookie,
+  issueSessionCookie,
+  readSessionStatus,
+  requireApiAuth,
+  revokeSessionFromRequest,
+  SessionStoreUnavailableError,
+} from "../server/session.js";
 
 export const auth = Router();
 
@@ -104,20 +112,22 @@ auth.post("/login", limitLoginAttempts, async (req, res) => {
 
   try {
     const result = await pool.query(
-      `SELECT id_usuario, nombre_completo, correo_institucional, rol
+      `SELECT id_usuario, nombre_completo, correo_institucional, rol, password, activo
        FROM public.usuarios
        WHERE lower(correo_institucional) = $1
-         AND password = $2
-         AND activo = TRUE
        LIMIT 1`,
-      [parsed.data.email, parsed.data.password],
+      [parsed.data.email],
     );
 
-    if (result.rowCount !== 1) {
-      return res.status(401).json({ message: "El correo o la contraseña no son correctos." });
+    const row = result.rowCount === 1 ? result.rows[0] : null;
+    const passwordMatches = row ? await verifyPassword(parsed.data.password, row.password) : false;
+    if (!row || !passwordMatches) {
+      return res.status(401).json({ codigo: "CREDENCIALES_INVALIDAS", message: "El correo o la contraseña no son correctos." });
+    }
+    if (!row.activo) {
+      return res.status(403).json({ codigo: "ACCESO_DENEGADO", message: "La cuenta está deshabilitada." });
     }
 
-    const row = result.rows[0];
     const user = {
       id: String(row.id_usuario),
       name: row.nombre_completo,
@@ -126,18 +136,26 @@ auth.post("/login", limitLoginAttempts, async (req, res) => {
     };
 
     await clearLoginAttempts(req);
-    issueSessionCookie(res, user);
+    await issueSessionCookie(res, user);
     return res.status(200).json({ user });
   } catch (error) {
+    if (error instanceof SessionStoreUnavailableError) {
+      return res.status(503).json({ codigo: "SESIONES_NO_DISPONIBLES", message: error.message });
+    }
     console.error("Fallo de autenticación PostgreSQL:", error.code ?? error.name ?? "Error");
     return res.status(503).json({ message: "El servicio de acceso no está disponible. Intenta de nuevo." });
   }
 });
 
-auth.get("/session", (req, res) => {
-  const user = readSession(req);
-  if (!user) return res.status(401).json({ message: "No hay una sesión activa." });
-  return res.status(200).json({ user });
+auth.get("/session", async (req, res) => {
+  const result = await readSessionStatus(req);
+  if (result.status === "unavailable") {
+    return res.status(503).json({ codigo: "SESIONES_NO_DISPONIBLES", message: "El almacén de sesiones no está disponible." });
+  }
+  if (result.status !== "valid") {
+    return res.status(401).json({ codigo: result.codigo, message: "No hay una sesión activa." });
+  }
+  return res.status(200).json({ user: result.session.user });
 });
 
 auth.get("/perfil", requireApiAuth, async (req, res) => {
@@ -164,7 +182,14 @@ auth.get("/perfil", requireApiAuth, async (req, res) => {
   }
 });
 
-auth.post("/logout", (_req, res) => {
+auth.post("/logout", async (req, res) => {
+  const revoked = await revokeSessionFromRequest(req);
+  if (!revoked) {
+    return res.status(503).json({
+      codigo: "SESIONES_NO_DISPONIBLES",
+      message: "No se pudo revocar la sesión en Redis.",
+    });
+  }
   clearSessionCookie(res);
   return res.status(200).json({ message: "La sesión se cerró correctamente." });
 });

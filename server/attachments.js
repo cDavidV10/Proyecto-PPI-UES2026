@@ -27,12 +27,17 @@ let ensureTablePromise = null;
 export async function ensureAttachmentsDataTable() {
   if (!ensureTablePromise) {
     ensureTablePromise = pool.query(
-      `CREATE TABLE IF NOT EXISTS public.adjuntos_datos (
-         id_adjunto BIGINT PRIMARY KEY REFERENCES public.adjuntos(id_adjunto) ON DELETE CASCADE,
-         contenido BYTEA NOT NULL,
-         fecha_registro TIMESTAMPTZ NOT NULL DEFAULT NOW()
-       )`,
-    ).catch((error) => {
+      "SELECT to_regclass('public.adjuntos_datos') AS table_oid",
+    ).then(async (res) => {
+      if (res.rows[0]?.table_oid) return;
+      await pool.query(
+        `CREATE TABLE IF NOT EXISTS public.adjuntos_datos (
+           id_adjunto BIGINT PRIMARY KEY REFERENCES public.adjuntos(id_adjunto) ON DELETE CASCADE,
+           contenido BYTEA NOT NULL,
+           fecha_registro TIMESTAMPTZ NOT NULL DEFAULT NOW()
+         )`,
+      );
+    }).catch((error) => {
       ensureTablePromise = null;
       throw error;
     });
