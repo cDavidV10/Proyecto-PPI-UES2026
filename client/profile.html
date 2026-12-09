@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f8fa" />
+    <title>Mi perfil · Mensajería UES</title>
+    <link rel="icon" type="image/png" sizes="256x256" href="/logo-ues.png?v=1" />
+    <link rel="shortcut icon" href="/favicon.ico?v=1" />
+    <link rel="apple-touch-icon" href="/logo-ues.png?v=1" />
+    <link rel="stylesheet" href="/tailwind.css" />
+    <script src="/socket.io/socket.io.js" defer></script>
+    <script src="/realtime.js" defer></script>
+    <script src="/notification.js" defer></script>
+    <script src="/profile.js" defer></script>
+  </head>
+  <body class="min-h-screen bg-[#f7f8fa] font-sans text-[#252932] antialiased">
+    <div class="flex min-h-screen flex-col">
+      <header class="sticky top-0 z-20 border-b border-[#e1e5eb] bg-white">
+        <div class="flex h-[72px] items-center gap-4 px-4 sm:px-6">
+          <a href="/bandeja" class="flex shrink-0 items-center gap-3" aria-label="Mensajería UES, bandeja de entrada">
+            <span class="grid size-10 place-items-center rounded-xl bg-[#343b48] text-white">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" stroke="currentColor" stroke-width="1.8" /><path d="m5 7 7 5.5L19 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </span>
+            <span>
+              <span class="block text-[16px] font-bold leading-5 tracking-[-0.02em]">Mensajería UES</span>
+              <span class="hidden text-[11px] leading-4 text-[#697386] sm:block">Sistema de Mensajería Interna</span>
+            </span>
+          </a>
+
+          <div class="ml-auto flex items-center gap-3">
+            <div class="relative">
+              <button id="notification-button" type="button" aria-label="Notificaciones" aria-expanded="false" aria-controls="notification-panel" class="relative grid size-10 shrink-0 place-items-center rounded-full bg-[#f1f3f6] text-[#606a79] transition hover:bg-[#fff0f0] hover:text-[#870000]">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 12h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                <span id="notification-count" class="absolute -right-0.5 -top-0.5 hidden min-w-4 rounded-full bg-[#870000] px-1 py-0.5 text-[9px] font-bold leading-3 text-white">0</span>
+              </button>
+              <section id="notification-panel" role="region" aria-label="Centro de notificaciones" class="absolute right-0 top-12 z-50 hidden w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-[#dfe3e9] bg-white shadow-xl">
+                <header class="flex items-center justify-between border-b border-[#e1e5eb] px-4 py-3">
+                  <div><h2 class="text-sm font-bold text-[#252932]">Notificaciones</h2><p id="notification-total" class="mt-0.5 text-[11px] text-[#778092]">Cargando...</p></div>
+                  <button id="notification-close" type="button" aria-label="Cerrar notificaciones" class="grid size-8 place-items-center rounded-lg text-lg text-[#697386] hover:bg-[#f1f2f4]">&times;</button>
+                </header>
+                <p id="notification-error" role="status" class="hidden px-4 py-3 text-xs text-[#a40000]"></p>
+                <div id="notification-list" class="max-h-[min(60vh,420px)] overflow-y-auto">
+                  <p id="notification-empty" class="hidden px-4 py-8 text-center text-xs text-[#697386]">No tienes mensajes sin leer.</p>
+                </div>
+                <footer class="border-t border-[#e1e5eb] px-4 py-3 text-center"><a href="/bandeja" class="text-xs font-semibold text-[#870000] hover:underline">Ver bandeja de entrada</a></footer>
+              </section>
+            </div>
+            <div class="hidden min-w-0 text-right sm:block">
+              <span id="user-name" class="block max-w-44 truncate text-xs font-semibold text-[#343b48]">Usuario</span>
+              <span id="user-role" class="block text-[11px] text-[#778092]">Comunidad</span>
+            </div>
+            <span id="user-avatar" class="grid size-10 shrink-0 place-items-center rounded-full bg-[#e9ecf0] text-sm font-bold text-[#343b48]">U</span>
+          </div>
+        </div>
+
+        <nav aria-label="Navegación móvil" class="flex gap-1 overflow-x-auto border-t border-[#eef0f3] px-3 py-2 md:hidden">
+          <a href="/bandeja" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M4 13h4.5l1.5 2h4l1.5-2H20M12 4v7m0 0-3-3m3 3 3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Entrada
+          </a>
+          <a href="/salida" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Salida
+          </a>
+          <a href="/bandeja?redactar=1" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6M18.5 3.5a2.12 2.12 0 0 1 3 3L12 16l-4 1 1-4 9.5-9.5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Redactar
+          </a>
+          <a href="/contactos" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8" /><circle cx="10" cy="10.5" r="2.5" stroke="currentColor" stroke-width="1.8" /><path d="M6.5 16.5a4 4 0 0 1 7 0M16 9h2.5M16 13h2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+            Contactos
+          </a>
+          <a href="/grupos" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Grupos
+          </a>
+          <a href="/chat" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M4 5h16v12H9l-5 3V5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+            Chat
+          </a>
+          <a href="/perfil" aria-current="page" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#fff0f0] px-3 py-2 text-xs font-semibold text-[#870000]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" /><circle cx="12" cy="9.5" r="2.75" stroke="currentColor" stroke-width="1.8" /><path d="M7.5 18a5.2 5.2 0 0 1 9 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+            Mi perfil
+          </a>
+        </nav>
+      </header>
+
+      <div class="flex flex-1">
+        <aside class="hidden w-[226px] shrink-0 flex-col border-r border-[#dce1e8] bg-white px-3 py-6 md:flex">
+          <p class="px-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#697386]">Menú principal</p>
+          <nav aria-label="Menú principal" class="mt-4 space-y-1">
+            <a href="/bandeja" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M4 13h4.5l1.5 2h4l1.5-2H20M12 4v7m0 0-3-3m3 3 3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Entrada
+            </a>
+            <a href="/salida" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Salida
+            </a>
+            <a href="/bandeja?redactar=1" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6M18.5 3.5a2.12 2.12 0 0 1 3 3L12 16l-4 1 1-4 9.5-9.5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Redactar
+            </a>
+            <a href="/contactos" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8" /><circle cx="10" cy="10.5" r="2.5" stroke="currentColor" stroke-width="1.8" /><path d="M6.5 16.5a4 4 0 0 1 7 0M16 9h2.5M16 13h2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+              Contactos
+            </a>
+            <a href="/grupos" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Grupos
+            </a>
+            <a href="/chat" class="flex h-11 items-center gap-3 rounded-xl px-4 text-sm text-[#697386] transition hover:bg-[#f7f8fa] hover:text-[#343b48]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M4 5h16v12H9l-5 3V5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+              Chat
+            </a>
+          </nav>
+
+          <div class="mt-auto border-t border-[#e1e5eb] pt-5">
+            <p class="px-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#697386]">Cuenta</p>
+            <a href="/perfil" aria-current="page" class="relative mt-3 flex h-10 w-full items-center gap-3 rounded-r-xl bg-[#fff0f0] px-2.5 text-sm font-semibold text-[#870000] before:absolute before:inset-y-1 before:left-0 before:w-1 before:rounded-full before:bg-[#e35b63]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" /><circle cx="12" cy="9.5" r="2.75" stroke="currentColor" stroke-width="1.8" /><path d="M7.5 18a5.2 5.2 0 0 1 9 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+              Mi perfil
+            </a>
+            <button id="logout-button" type="button" class="mt-1 flex h-10 w-full items-center gap-3 rounded-xl px-2.5 text-left text-sm text-[#697386] transition hover:bg-[#fff0f0] hover:text-[#870000]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Cerrar sesión
+            </button>
+          </div>
+        </aside>
+
+        <main class="min-w-0 flex-1 px-4 py-7 sm:px-6 lg:px-7 lg:py-8">
+          <div class="mx-auto max-w-[960px]">
+            <div>
+              <h1 class="text-[27px] font-bold leading-8 tracking-[-0.03em] text-[#252932] sm:text-[30px]">Mi perfil</h1>
+              <p class="mt-1 text-sm text-[#697386]">Información de tu cuenta institucional en Mensajería UES.</p>
+            </div>
+
+            <div id="profile-error" role="alert" class="mt-5 hidden rounded-xl border border-[#ffc5c5] bg-[#fff5f5] px-4 py-3 text-sm text-[#a40000]"></div>
+            <div id="profile-loading" class="mt-5 rounded-2xl border border-[#dfe3e9] bg-white px-5 py-16 text-center text-sm text-[#697386]">Cargando tu información...</div>
+
+            <section id="profile-card" aria-label="Información del usuario" class="mt-5 hidden overflow-hidden rounded-2xl border border-[#dfe3e9] bg-white shadow-sm">
+              <div class="flex flex-col gap-4 border-b border-[#e1e5eb] bg-[#fbfcfd] px-5 py-6 sm:flex-row sm:items-center sm:px-7">
+                <span id="profile-avatar" class="grid size-16 shrink-0 place-items-center rounded-2xl bg-[#870000] text-xl font-bold text-white">U</span>
+                <div class="min-w-0 flex-1">
+                  <h2 id="profile-name" class="truncate text-xl font-bold text-[#252932]"></h2>
+                  <p id="profile-email-header" class="mt-0.5 truncate text-sm text-[#697386]"></p>
+                  <div class="mt-3 flex flex-wrap gap-2">
+                    <span id="profile-role-badge" class="inline-flex items-center rounded-full bg-[#fff0f0] px-3 py-1 text-xs font-semibold text-[#870000]"></span>
+                    <span id="profile-status-badge" class="inline-flex items-center rounded-full bg-[#eaf7ee] px-3 py-1 text-xs font-semibold text-[#206b36]"></span>
+                  </div>
+                </div>
+              </div>
+
+              <dl class="grid gap-4 p-5 sm:grid-cols-2 sm:p-7">
+                <div class="rounded-xl border border-[#eef0f3] bg-[#f7f8fa] px-4 py-3.5">
+                  <dt class="text-[11px] font-bold uppercase tracking-wide text-[#778092]">Nombre completo</dt>
+                  <dd id="profile-full-name" class="mt-1 text-sm font-semibold text-[#252932]"></dd>
+                </div>
+                <div class="rounded-xl border border-[#eef0f3] bg-[#f7f8fa] px-4 py-3.5">
+                  <dt class="text-[11px] font-bold uppercase tracking-wide text-[#778092]">Correo institucional</dt>
+                  <dd id="profile-email" class="mt-1 break-all text-sm font-semibold text-[#252932]"></dd>
+                </div>
+                <div class="rounded-xl border border-[#eef0f3] bg-[#f7f8fa] px-4 py-3.5">
+                  <dt class="text-[11px] font-bold uppercase tracking-wide text-[#778092]">Rol en la plataforma</dt>
+                  <dd id="profile-role" class="mt-1 text-sm font-semibold text-[#252932]"></dd>
+                </div>
+                <div class="rounded-xl border border-[#eef0f3] bg-[#f7f8fa] px-4 py-3.5">
+                  <dt class="text-[11px] font-bold uppercase tracking-wide text-[#778092]">Estado de la cuenta</dt>
+                  <dd id="profile-status" class="mt-1 text-sm font-semibold text-[#252932]"></dd>
+                </div>
+                <div class="rounded-xl border border-[#eef0f3] bg-[#f7f8fa] px-4 py-3.5">
+                  <dt class="text-[11px] font-bold uppercase tracking-wide text-[#778092]">ID de usuario</dt>
+                  <dd id="profile-id" class="mt-1 font-mono text-sm font-semibold text-[#252932]"></dd>
+                </div>
+                <div class="rounded-xl border border-[#eef0f3] bg-[#f7f8fa] px-4 py-3.5">
+                  <dt class="text-[11px] font-bold uppercase tracking-wide text-[#778092]">Identificador externo</dt>
+                  <dd id="profile-external-id" class="mt-1 font-mono text-sm font-semibold text-[#252932]"></dd>
+                </div>
+              </dl>
+            </section>
+          </div>
+        </main>
+      </div>
+      <div id="profile-toast" role="status" aria-live="polite" class="pointer-events-none fixed bottom-5 left-1/2 z-30 hidden -translate-x-1/2 rounded-xl bg-[#343b48] px-4 py-3 text-sm font-medium text-white shadow-lg"></div>
+    </div>
+  </body>
+</html>
