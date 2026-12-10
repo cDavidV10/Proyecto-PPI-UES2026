@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
+import { checkAntivirusHealth } from "../server/antivirus.js";
 import { appConfig, externalConfig } from "../server/config.js";
 import { checkDatabaseConnection, pool } from "../server/database.js";
 import { checkRedisConnection, publishIntegrationEvent } from "../server/redis.js";
@@ -88,7 +89,10 @@ async function handleHealthCheck(_req, res) {
     postgresOk = false;
   }
 
-  const redisStatus = await checkRedisConnection();
+  const [redisStatus, antivirusStatus] = await Promise.all([
+    checkRedisConnection(),
+    checkAntivirusHealth(),
+  ]);
   const redisText = redisStatus === "disabled" ? "disabled" : redisStatus ? "up" : "down";
   const ok = postgresOk && (redisStatus === "disabled" || redisStatus === true);
 
@@ -101,6 +105,7 @@ async function handleHealthCheck(_req, res) {
     services: {
       postgres: postgresOk ? "up" : "down",
       redis: redisText,
+      antivirus: antivirusStatus,
     },
   });
 }

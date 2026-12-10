@@ -9,7 +9,11 @@ import {
   persistAttachment,
   resolveAttachmentBinary,
 } from "../server/attachments.js";
-import { scanAttachment } from "../server/clamav.js";
+import {
+  AntivirusThreatError,
+  AntivirusUnavailableError,
+  scanAttachmentsWithAntivirus,
+} from "../server/antivirus.js";
 import { pool } from "../server/database.js";
 import { loadActiveProhibitedTerms, maskProhibitedTerms } from "../server/moderation.js";
 import { requireApiAuth } from "../server/session.js";
@@ -367,7 +371,15 @@ mensajes.post("/enviar", receiveMultipart, async (req, res) => {
       const blocked = attachments.find((file) => blockedExtensions.has(file.extension.slice(1)));
       if (blocked) {
         await client.query("ROLLBACK");
-        return res.status(422).json({ message: `La extensión ${blocked.extension} está bloqueada por la institución.` });
+        await pool.query(
+          `INSERT INTO public.registros_auditoria (id_usuario, tipo_evento, resultado, detalle)
+           VALUES ($1, 'LISTA_NEGRA_RECHAZO', 'DENEGADO', $2)`,
+          [senderId, JSON.stringify({ archivo: blocked.nombreOriginal, extension: blocked.extension, bytes: blocked.size })],
+        ).catch(() => {});
+        return res.status(422).json({
+          codigo: "ARCHIVO_NO_PERMITIDO",
+          message: `La extensión ${blocked.extension} está bloqueada por la institución.`,
+        });
       }
     }
 
@@ -388,6 +400,48 @@ mensajes.post("/enviar", receiveMultipart, async (req, res) => {
         message: "Uno o más correos no pertenecen a usuarios activos de la institución.",
         invalidRecipients: missing,
       });
+    }
+
+    let antivirusSummary = null;
+    if (attachments.length > 0) {
+      try {
+        antivirusSummary = await scanAttachmentsWithAntivirus(attachments);
+      } catch (error) {
+        await client.query("ROLLBACK");
+        if (error instanceof AntivirusThreatError) {
+          await pool.query(
+            `INSERT INTO public.registros_auditoria (id_usuario, tipo_evento, resultado, detalle)
+             VALUES ($1, 'ANTIVIRUS_AMENAZA_DETECTADA', 'DENEGADO', $2)`,
+            [
+              senderId,
+              JSON.stringify({
+                archivo: error.nombreOriginal,
+                extension: error.extension,
+                bytes: error.size,
+                amenaza: error.amenaza,
+                sha256: error.sha256,
+              }),
+            ],
+          ).catch(() => {});
+          return res.status(422).json({
+            codigo: "AMENAZA_DETECTADA",
+            message: error.message,
+            detalle: [{ archivo: error.nombreOriginal, amenaza: error.amenaza }],
+          });
+        }
+        if (error instanceof AntivirusUnavailableError) {
+          await pool.query(
+            `INSERT INTO public.registros_auditoria (id_usuario, tipo_evento, resultado, detalle)
+             VALUES ($1, 'ANTIVIRUS_NO_DISPONIBLE', 'ERROR', $2)`,
+            [senderId, `motivo=${error.causeCode ?? "NO_DISPONIBLE"}`],
+          ).catch(() => {});
+          return res.status(503).json({
+            codigo: "ANTIVIRUS_NO_DISPONIBLE",
+            message: error.message,
+          });
+        }
+        throw error;
+      }
     }
 
     const activeTerms = await loadActiveProhibitedTerms(client);
@@ -460,11 +514,22 @@ mensajes.post("/enviar", receiveMultipart, async (req, res) => {
     );
     if (deliveryResult.rowCount !== recipients.length) throw new Error("No se crearon todas las entregas destinatarias.");
 
+    const avDetail = antivirusSummary
+      ? `; antivirus=${antivirusSummary.modo}:${antivirusSummary.analizado ? "LIMPIO" : "OMITIDO"}`
+      : "";
     await client.query(
       `INSERT INTO public.registros_auditoria (id_usuario, tipo_evento, resultado, detalle)
        VALUES ($1, 'ENVIO_MENSAJE', 'EXITO', $2)`,
-      [senderId, `id_mensaje=${message.id_mensaje}; destinatarios=${deliveryResult.rowCount}; adjuntos=${attachments.length}; terminos_enmascarados=${subjectResult.changed || bodyResult.changed}`],
+      [senderId, `id_mensaje=${message.id_mensaje}; destinatarios=${deliveryResult.rowCount}; adjuntos=${attachments.length}; terminos_enmascarados=${subjectResult.changed || bodyResult.changed}${avDetail}`],
     );
+
+    if (antivirusSummary?.skipped) {
+      await client.query(
+        `INSERT INTO public.registros_auditoria (id_usuario, tipo_evento, resultado, detalle)
+         VALUES ($1, 'ANTIVIRUS_OMITIDO', 'EXITO', $2)`,
+        [senderId, `id_mensaje=${message.id_mensaje}; modo=INHABILITADO; adjuntos=${attachments.length}`],
+      );
+    }
 
     await client.query("COMMIT");
     transactionCommitted = true;
@@ -488,6 +553,9 @@ mensajes.post("/enviar", receiveMultipart, async (req, res) => {
       destinatarios: deliveryResult.rowCount,
       adjuntos: attachments.length,
       terminos_enmascarados: subjectResult.changed || bodyResult.changed,
+      ...(antivirusSummary
+        ? { antivirus: { modo: antivirusSummary.modo, analizado: antivirusSummary.analizado } }
+        : {}),
     });
   } catch (error) {
     if (client) await client.query("ROLLBACK").catch(() => {});

@@ -1040,7 +1040,7 @@ composeForm.addEventListener("submit", async (event) => {
 
   sendingMessage = true;
   sendMessageButton.disabled = true;
-  sendMessageButton.querySelector("span").textContent = "Enviando…";
+  sendMessageButton.querySelector("span").textContent = selectedAttachments.length > 0 ? "Analizando y enviando…" : "Enviando…";
   setComposeError("");
   try {
     const headers = {};
@@ -1072,7 +1072,14 @@ composeForm.addEventListener("submit", async (event) => {
     sendingMessage = false;
     closeCompose(true);
     const attachmentsSent = Number(result.adjuntos ?? 0);
-    const attachmentNote = attachmentsSent ? ` con ${attachmentsSent} archivo(s)` : "";
+    const antivirusLabel = !attachmentsSent
+      ? ""
+      : result.antivirus?.analizado
+        ? " (analizados por antivirus)"
+        : result.antivirus?.modo === "INHABILITADO"
+          ? " (sin análisis antivirus)"
+          : "";
+    const attachmentNote = attachmentsSent ? ` con ${attachmentsSent} archivo(s)${antivirusLabel}` : "";
     showToast(result.terminos_enmascarados
       ? `Mensaje enviado a ${result.destinatarios} destinatario(s)${attachmentNote}; se enmascararon términos restringidos.`
       : `Mensaje enviado a ${result.destinatarios} destinatario(s)${attachmentNote}.`);
