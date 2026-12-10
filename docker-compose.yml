@@ -13,6 +13,8 @@ x-app-node: &app_node
   depends_on:
     redis:
       condition: service_healthy
+    clamav:
+      condition: service_healthy
   healthcheck:
     test:
       - CMD
@@ -48,6 +50,22 @@ services:
       timeout: 5s
       retries: 5
 
+  clamav:
+    image: clamav/clamav:1.5
+    container_name: ues-mensajeria-clamav
+    restart: unless-stopped
+    expose:
+      - "3310"
+    networks:
+      mensajeria_net:
+        ipv4_address: 172.28.0.14
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping=3 --no-summary >/dev/null"]
+      interval: 30s
+      timeout: 10s
+      start_period: 2m
+      retries: 5
+
   app1:
     <<: *app_node
     container_name: ues-mensajeria-node-1
@@ -59,6 +77,9 @@ services:
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       ATTACHMENTS_DIRECTORY: /app/storage/attachments
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: "3310"
+      CLAMAV_TIMEOUT_MS: "60000"
     networks:
       mensajeria_net:
         ipv4_address: 172.28.0.11
@@ -74,6 +95,9 @@ services:
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       ATTACHMENTS_DIRECTORY: /app/storage/attachments
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: "3310"
+      CLAMAV_TIMEOUT_MS: "60000"
     networks:
       mensajeria_net:
         ipv4_address: 172.28.0.12
@@ -89,6 +113,9 @@ services:
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       ATTACHMENTS_DIRECTORY: /app/storage/attachments
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: "3310"
+      CLAMAV_TIMEOUT_MS: "60000"
     networks:
       mensajeria_net:
         ipv4_address: 172.28.0.13
