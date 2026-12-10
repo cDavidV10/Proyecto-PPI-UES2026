@@ -48,6 +48,31 @@ services:
       timeout: 5s
       retries: 5
 
+  antivirus:
+    <<: *app_node
+    container_name: ues-mensajeria-antivirus
+    command: ["node", "./server/antivirus-service.js"]
+    environment:
+      AV_PORT: "3310"
+      AV_SERVICE_HOST: 0.0.0.0
+      NODE_NAME: antivirus
+    ports:
+      - "127.0.0.1:${AV_PORT:-3310}:3310"
+    depends_on: {}
+    networks:
+      mensajeria_net:
+        ipv4_address: 172.28.0.30
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3310/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
   app1:
     <<: *app_node
     container_name: ues-mensajeria-node-1
@@ -58,6 +83,7 @@ services:
       REDIS_HOST: 172.28.0.20
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
+      AV_API_URL: http://antivirus:3310/api/v1/scan
       ATTACHMENTS_DIRECTORY: /app/storage/attachments
     networks:
       mensajeria_net:
@@ -73,6 +99,7 @@ services:
       REDIS_HOST: 172.28.0.20
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
+      AV_API_URL: http://antivirus:3310/api/v1/scan
       ATTACHMENTS_DIRECTORY: /app/storage/attachments
     networks:
       mensajeria_net:
@@ -88,6 +115,7 @@ services:
       REDIS_HOST: 172.28.0.20
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
+      AV_API_URL: http://antivirus:3310/api/v1/scan
       ATTACHMENTS_DIRECTORY: /app/storage/attachments
     networks:
       mensajeria_net:

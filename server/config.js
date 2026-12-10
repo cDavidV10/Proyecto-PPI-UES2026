@@ -58,3 +58,27 @@ export const externalConfig = {
     .map((origin) => origin.trim())
     .filter(Boolean),
 };
+
+function parseBoundedInt(rawValue, fallback, min, max) {
+  if (rawValue === undefined || String(rawValue).trim() === "") return fallback;
+  const parsed = Number.parseInt(String(rawValue).trim(), 10);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.max(min, Math.min(max, parsed));
+}
+
+function parseAntivirusMode(value) {
+  const normalized = String(value ?? "HABILITADO").trim().toUpperCase();
+  if (["HABILITADO", "STUB", "INHABILITADO"].includes(normalized)) return normalized;
+  return "INVALIDO";
+}
+
+export const antivirusConfig = {
+  modo: parseAntivirusMode(process.env.AV_MODO),
+  rawModo: String(process.env.AV_MODO ?? "HABILITADO").trim() || "HABILITADO",
+  apiUrl: process.env.AV_API_URL?.trim() || "http://127.0.0.1:3310/api/v1/scan",
+  apiToken: process.env.AV_API_TOKEN?.trim() || "",
+  timeoutMs: parseBoundedInt(process.env.AV_TIMEOUT_MS, 10000, 100, 30000),
+  maxRetries: parseBoundedInt(process.env.AV_MAX_REINTENTOS, 2, 0, 5),
+  clamdHost: process.env.CLAMD_HOST?.trim() || "",
+  clamdPort: parseBoundedInt(process.env.CLAMD_PORT, 3310, 1, 65535),
+};

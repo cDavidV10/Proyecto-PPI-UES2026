@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
-import { pool } from "../server/database.js";
+import { checkAntivirusHealth, getPublicAntivirusInfo } from "../server/antivirus.js";
+import { checkDatabaseConnection, pool } from "../server/database.js";
+import { checkRedisConnection } from "../server/redis.js";
 import { requireApiAuth } from "../server/session.js";
 
 export const admin = Router();
@@ -401,10 +403,18 @@ admin.get("/reportes", async (req, res) => {
             WHERE es_notificacion_externa = FALSE
               AND fecha_envio >= ($1::date::timestamp AT TIME ZONE 'America/El_Salvador')
               AND fecha_envio < (($2::date + 1)::timestamp AT TIME ZONE 'America/El_Salvador')) AS mensajes_enviados,
-           (SELECT COUNT(*)::int FROM public.adjuntos
-            WHERE estado_seguridad = 'RECHAZADO'
-              AND fecha_registro >= ($1::date::timestamp AT TIME ZONE 'America/El_Salvador')
-              AND fecha_registro < (($2::date + 1)::timestamp AT TIME ZONE 'America/El_Salvador')) AS adjuntos_rechazados`,
+           (
+             (SELECT COUNT(*)::int FROM public.adjuntos
+              WHERE estado_seguridad = 'RECHAZADO'
+                AND fecha_registro >= ($1::date::timestamp AT TIME ZONE 'America/El_Salvador')
+                AND fecha_registro < (($2::date + 1)::timestamp AT TIME ZONE 'America/El_Salvador'))
+             +
+             (SELECT COUNT(*)::int FROM public.registros_auditoria
+              WHERE tipo_evento IN ('ANTIVIRUS_AMENAZA_DETECTADA', 'LISTA_NEGRA_RECHAZO')
+                AND detalle ~ '^\\{.*\\}$'
+                AND fecha_evento >= ($1::date::timestamp AT TIME ZONE 'America/El_Salvador')
+                AND fecha_evento < (($2::date + 1)::timestamp AT TIME ZONE 'America/El_Salvador'))
+           ) AS adjuntos_rechazados`,
         [parsed.data.desde, parsed.data.hasta],
       ),
       pool.query(
@@ -419,13 +429,26 @@ admin.get("/reportes", async (req, res) => {
              AND m.fecha_envio < (($2::date + 1)::timestamp AT TIME ZONE 'America/El_Salvador')
            GROUP BY 1
          ), adjuntos_diarios AS (
-           SELECT (a.fecha_registro AT TIME ZONE 'America/El_Salvador')::date AS fecha,
-                  COUNT(*)::int AS cantidad
-           FROM public.adjuntos a
-           WHERE a.estado_seguridad = 'RECHAZADO'
-             AND a.fecha_registro >= ($1::date::timestamp AT TIME ZONE 'America/El_Salvador')
-             AND a.fecha_registro < (($2::date + 1)::timestamp AT TIME ZONE 'America/El_Salvador')
-           GROUP BY 1
+           SELECT fecha, SUM(cantidad)::int AS cantidad
+           FROM (
+             SELECT (a.fecha_registro AT TIME ZONE 'America/El_Salvador')::date AS fecha,
+                    COUNT(*)::int AS cantidad
+             FROM public.adjuntos a
+             WHERE a.estado_seguridad = 'RECHAZADO'
+               AND a.fecha_registro >= ($1::date::timestamp AT TIME ZONE 'America/El_Salvador')
+               AND a.fecha_registro < (($2::date + 1)::timestamp AT TIME ZONE 'America/El_Salvador')
+             GROUP BY 1
+             UNION ALL
+             SELECT (r.fecha_evento AT TIME ZONE 'America/El_Salvador')::date AS fecha,
+                    COUNT(*)::int AS cantidad
+             FROM public.registros_auditoria r
+             WHERE r.tipo_evento IN ('ANTIVIRUS_AMENAZA_DETECTADA', 'LISTA_NEGRA_RECHAZO')
+               AND r.detalle ~ '^\\{.*\\}$'
+               AND r.fecha_evento >= ($1::date::timestamp AT TIME ZONE 'America/El_Salvador')
+               AND r.fecha_evento < (($2::date + 1)::timestamp AT TIME ZONE 'America/El_Salvador')
+             GROUP BY 1
+           ) rechazos
+           GROUP BY fecha
          )
          SELECT to_char(d.fecha, 'YYYY-MM-DD') AS fecha,
                 COALESCE(m.cantidad, 0) AS mensajes_enviados,
@@ -437,18 +460,33 @@ admin.get("/reportes", async (req, res) => {
         [parsed.data.desde, parsed.data.hasta],
       ),
       pool.query(
-        `SELECT a.fecha_registro,
-                a.nombre_original,
-                a.extension,
-                a.tamano_bytes::text AS tamano_bytes,
-                COALESCE(u.nombre_completo, m.origen_sistema_externo, 'Sistema externo') AS remitente
-         FROM public.adjuntos a
-         JOIN public.mensajes m ON m.id_mensaje = a.id_mensaje
-         LEFT JOIN public.usuarios u ON u.id_usuario = m.id_remitente_usuario
-         WHERE a.estado_seguridad = 'RECHAZADO'
-           AND a.fecha_registro >= ($1::date::timestamp AT TIME ZONE 'America/El_Salvador')
-           AND a.fecha_registro < (($2::date + 1)::timestamp AT TIME ZONE 'America/El_Salvador')
-         ORDER BY a.fecha_registro DESC, a.id_adjunto DESC
+        `SELECT *
+         FROM (
+           SELECT a.fecha_registro,
+                  a.nombre_original,
+                  a.extension,
+                  a.tamano_bytes::text AS tamano_bytes,
+                  COALESCE(u.nombre_completo, m.origen_sistema_externo, 'Sistema externo') AS remitente
+           FROM public.adjuntos a
+           JOIN public.mensajes m ON m.id_mensaje = a.id_mensaje
+           LEFT JOIN public.usuarios u ON u.id_usuario = m.id_remitente_usuario
+           WHERE a.estado_seguridad = 'RECHAZADO'
+             AND a.fecha_registro >= ($1::date::timestamp AT TIME ZONE 'America/El_Salvador')
+             AND a.fecha_registro < (($2::date + 1)::timestamp AT TIME ZONE 'America/El_Salvador')
+           UNION ALL
+           SELECT r.fecha_evento AS fecha_registro,
+                  COALESCE(NULLIF(r.detalle::jsonb ->> 'archivo', ''), 'Archivo bloqueado') AS nombre_original,
+                  COALESCE(NULLIF(r.detalle::jsonb ->> 'extension', ''), '') AS extension,
+                  COALESCE(NULLIF(r.detalle::jsonb ->> 'bytes', ''), '0') AS tamano_bytes,
+                  COALESCE(u.nombre_completo, 'Usuario del sistema') AS remitente
+           FROM public.registros_auditoria r
+           LEFT JOIN public.usuarios u ON u.id_usuario = r.id_usuario
+           WHERE r.tipo_evento IN ('ANTIVIRUS_AMENAZA_DETECTADA', 'LISTA_NEGRA_RECHAZO')
+             AND r.detalle ~ '^\\{.*\\}$'
+             AND r.fecha_evento >= ($1::date::timestamp AT TIME ZONE 'America/El_Salvador')
+             AND r.fecha_evento < (($2::date + 1)::timestamp AT TIME ZONE 'America/El_Salvador')
+         ) rechazados
+         ORDER BY fecha_registro DESC
          LIMIT 100`,
         [parsed.data.desde, parsed.data.hasta],
       ),
@@ -468,6 +506,35 @@ admin.get("/reportes", async (req, res) => {
   }
 });
 
+admin.get("/config", async (_req, res) => {
+  try {
+    const [postgresOk, redisStatus, antivirusStatus] = await Promise.all([
+      checkDatabaseConnection().catch(() => false),
+      checkRedisConnection().catch(() => false),
+      checkAntivirusHealth().catch(() => "down"),
+    ]);
+
+    return res.status(200).json({
+      entorno: process.env.APP_ENTORNO?.trim() || "DESARROLLO",
+      antivirus: getPublicAntivirusInfo(),
+      servicios: {
+        postgres: postgresOk ? "up" : "down",
+        redis: redisStatus === "disabled" ? "disabled" : redisStatus ? "up" : "down",
+        antivirus: antivirusStatus,
+      },
+    });
+  } catch {
+    return res.status(503).json({ message: "No se pudo consultar la configuración del entorno." });
+  }
+});
+
+admin.all("/config", (_req, res) =>
+  res.status(405).json({
+    codigo: "METODO_NO_PERMITIDO",
+    message: "La configuración del entorno es de solo lectura desde la web.",
+  }),
+);
+
 admin.get("/resumen", async (_req, res) => {
   try {
     const [statsResult, extensionsResult, termsResult] = await Promise.all([
@@ -479,7 +546,13 @@ admin.get("/resumen", async (_req, res) => {
             WHERE es_notificacion_externa = FALSE
               AND fecha_envio >= (date_trunc('day', NOW() AT TIME ZONE 'America/El_Salvador') AT TIME ZONE 'America/El_Salvador')
               AND fecha_envio < ((date_trunc('day', NOW() AT TIME ZONE 'America/El_Salvador') + INTERVAL '1 day') AT TIME ZONE 'America/El_Salvador')) AS mensajes_hoy,
-           (SELECT COUNT(*)::int FROM public.adjuntos WHERE estado_seguridad = 'RECHAZADO') AS adjuntos_rechazados`,
+           (
+             (SELECT COUNT(*)::int FROM public.adjuntos WHERE estado_seguridad = 'RECHAZADO')
+             +
+             (SELECT COUNT(*)::int FROM public.registros_auditoria
+              WHERE tipo_evento IN ('ANTIVIRUS_AMENAZA_DETECTADA', 'LISTA_NEGRA_RECHAZO')
+                AND detalle ~ '^\\{.*\\}$')
+           ) AS adjuntos_rechazados`,
       ),
       pool.query(
         `SELECT extension, COALESCE(motivo, '') AS motivo, activa
@@ -499,6 +572,7 @@ admin.get("/resumen", async (_req, res) => {
       resumen: statsResult.rows[0],
       extensiones: extensionsResult.rows,
       terminos: termsResult.rows,
+      antivirus: getPublicAntivirusInfo(),
     });
   } catch (error) {
     console.error("No se pudo cargar el panel administrativo:", error.code ?? error.name ?? "Error");
