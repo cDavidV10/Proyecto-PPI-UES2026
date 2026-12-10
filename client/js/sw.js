@@ -1,21 +1,21 @@
-const CACHE_VERSION = "ues-mensajeria-pwa-v1";
+const CACHE_VERSION = "ues-mensajeria-pwa-v2";
 const PRECACHE_URLS = [
   "/offline.html",
   "/tailwind.css",
-  "/logo-ues.png?v=1",
-  "/favicon.ico?v=1",
-  "/pwa-192.png?v=1",
-  "/pwa-512.png?v=1",
+  "/resource/logo-ues.png?v=1",
+  "/resource/favicon.ico?v=1",
+  "/resource/pwa-192.png?v=1",
+  "/resource/pwa-512.png?v=1",
   "/manifest.webmanifest?v=1",
-  "/pwa.js",
+  "/js/pwa.js",
 ];
 
 const IMMUTABLE_IMAGE_PATHS = new Set([
-  "/logo-ues.png",
-  "/favicon.ico",
-  "/pwa-192.png",
-  "/pwa-512.png",
-  "/pwa-maskable-512.png",
+  "/resource/logo-ues.png",
+  "/resource/favicon.ico",
+  "/resource/pwa-192.png",
+  "/resource/pwa-512.png",
+  "/resource/pwa-maskable-512.png",
 ]);
 
 self.addEventListener("install", (event) => {
