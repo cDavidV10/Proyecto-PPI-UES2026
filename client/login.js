@@ -68,10 +68,7 @@ async function restoreSession() {
 }
 
 restoreSession();
-<<<<<<< HEAD
 
 if (new URLSearchParams(location.search).has("oidc_error")) {
   showMessage("No se pudo completar el acceso institucional. Intenta nuevamente.");
 }
-=======
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896

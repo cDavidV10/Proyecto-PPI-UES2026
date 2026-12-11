@@ -211,7 +211,6 @@ async function waitForAllThreeNodes(timeoutMs = 35000) {
 }
 
 async function run() {
-<<<<<<< HEAD
   assert.ok(EXTERNAL_API_KEY, "EXTERNAL_API_KEY debe estar definida en .env.pnf.");
 
   const migrationPool = createMigrationPool();
@@ -232,14 +231,6 @@ async function run() {
     assert.equal(authConfig.data?.authMode, "LOCAL", `El stack PNF debe usar AUTH_MODE=LOCAL; recibido: ${authConfig.data?.authMode}`);
     assert.equal(authConfig.data?.oidcEnabled, false, "El stack PNF debe tener OIDC_ISSUER vacío para no depender de Campus.");
 
-=======
-  assert.ok(EXTERNAL_API_KEY, "EXTERNAL_API_KEY debe estar definida en el entorno (.env).");
-
-  const migrationPool = createMigrationPool();
-  let node1Stopped = false;
-
-  try {
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     const nginxHealth = await httpsRequest("/nginx-health");
     assert.equal(nginxHealth.status, 200, "Nginx /nginx-health debe responder 200.");
 
@@ -250,10 +241,7 @@ async function run() {
       `Se esperaban los 3 nodos activos detrás de Nginx, se observaron: ${initialNodes.join(", ")}`,
     );
 
-<<<<<<< HEAD
     pnfArtifactsTouched = true;
-=======
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     const pnfUser = await preparePnfRunner(migrationPool);
     const sessionA = await loginThroughNginx(pnfUser.email, pnfUser.password);
 
@@ -353,14 +341,23 @@ async function run() {
     });
     assert.equal(logoutRes.status, 200);
 
+    // Repetir solicitudes hasta comprobar explícitamente la revocación en cada nodo.
+    // Connection: close evita reutilizar una conexión persistente del balanceador.
     const postRevoke = [];
-    for (let i = 0; i < 6; i += 1) {
-      postRevoke.push(await httpsRequest("/api/v1/auth/session", { headers: { Cookie: sessionA.cookie } }));
+    const revokedNodes = new Set();
+    for (let i = 0; i < 60 && revokedNodes.size < 3; i += 1) {
+      const result = await httpsRequest("/api/v1/auth/session", {
+        headers: { Cookie: sessionA.cookie },
+      });
+      postRevoke.push(result);
+      if (result.status === 401 && result.data?.codigo === "SESION_REVOCADA") {
+        revokedNodes.add(result.node);
+      }
     }
-    assert.equal(
-      postRevoke.filter((r) => r.status === 401 && r.data?.codigo === "SESION_REVOCADA").length,
-      6,
-      `PNF-06 falló revocación en algún nodo: ${JSON.stringify(postRevoke.map((r) => ({ s: r.status, n: r.node, c: r.data?.codigo })))}`,
+    assert.deepEqual(
+      Array.from(revokedNodes).sort(),
+      ["node-1", "node-2", "node-3"],
+      `PNF-06 debe comprobar 401 SESION_REVOCADA en los tres nodos: ${JSON.stringify(postRevoke.map((r) => ({ s: r.status, n: r.node, c: r.data?.codigo })))}`,
     );
 
     // PNF-02(a): Tolerancia a fallos botando ues-mensajeria-node-1 bajo carga sin perder sesión
@@ -434,8 +431,9 @@ async function run() {
         preRevoke200: preRevoke.length,
         preRevokeNodes: countBy(preRevoke, (r) => r.node),
         logoutStatus: logoutRes.status,
-        postRevoke401: postRevoke.length,
+        postRevoke401: postRevoke.filter((r) => r.status === 401 && r.data?.codigo === "SESION_REVOCADA").length,
         postRevokeNodes: countBy(postRevoke, (r) => r.node),
+        allThreeNodesVerified: revokedNodes.size === 3,
       },
       PNF_02_a: {
         requestsAfterNode1Kill: allFailover.length,
@@ -457,13 +455,9 @@ async function run() {
         // Mejor esfuerzo de recuperación
       }
     }
-<<<<<<< HEAD
     if (pnfArtifactsTouched) {
       await cleanupPnfArtifacts(migrationPool).catch(() => {});
     }
-=======
-    await cleanupPnfArtifacts(migrationPool).catch(() => {});
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     await migrationPool.end().catch(() => {});
   }
 }

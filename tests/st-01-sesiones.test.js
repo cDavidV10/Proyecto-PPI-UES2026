@@ -95,7 +95,7 @@ describe("ST-01 Autenticación, sesiones distribuidas Redis y RBAC", () => {
         email: "ana.estudiante@example.test",
         role: "ESTUDIANTE",
       },
-      expiresAt: Date.now() - 30_000,
+      expiresAt: Math.floor(Date.now() / 1000) - 30,
     });
     const cExpired = cluster.client(0);
     cExpired.setBearerToken(expiredToken);

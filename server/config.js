@@ -17,13 +17,6 @@ export const appConfig = {
   attachmentsDirectory: process.env.ATTACHMENTS_DIRECTORY?.trim() || "storage/attachments",
 };
 
-export const clamavConfig = {
-  enabled: process.env.NODE_ENV !== "test",
-  host: process.env.CLAMAV_HOST?.trim() || "127.0.0.1",
-  port: Number(process.env.CLAMAV_PORT ?? 3310),
-  timeoutMs: Number(process.env.CLAMAV_TIMEOUT_MS ?? 60000),
-};
-
 export const databaseConfig = {
   host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT ?? 5432),
@@ -79,15 +72,12 @@ function parseAntivirusMode(value) {
   return "INVALIDO";
 }
 
-<<<<<<< HEAD
 function parseAuthMode(value) {
   const normalized = String(value ?? "LOCAL").trim().toUpperCase();
   if (["LOCAL", "HYBRID", "IDP"].includes(normalized)) return normalized;
   return "INVALIDO";
 }
 
-=======
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
 export const antivirusConfig = {
   modo: parseAntivirusMode(process.env.AV_MODO),
   rawModo: String(process.env.AV_MODO ?? "HABILITADO").trim() || "HABILITADO",
@@ -98,7 +88,6 @@ export const antivirusConfig = {
   clamdHost: process.env.CLAMD_HOST?.trim() || "",
   clamdPort: parseBoundedInt(process.env.CLAMD_PORT, 3310, 1, 65535),
 };
-<<<<<<< HEAD
 
 export const idpConfig = {
   authMode: parseAuthMode(process.env.AUTH_MODE),
@@ -113,5 +102,3 @@ export const idpConfig = {
   directorySync: String(process.env.IDP_DIRECTORY_SYNC ?? "true").trim().toLowerCase() !== "false",
   syncIntervalMs: parseBoundedInt(process.env.IDP_SYNC_INTERVAL_MS, 300000, 10000, 3600000),
 };
-=======
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
