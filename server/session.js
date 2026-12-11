@@ -21,6 +21,12 @@ const sessionSchema = z.object({
     name: z.string().min(1),
     email: z.string().email(),
     role: z.enum(["ESTUDIANTE", "DOCENTE", "EMPLEADO", "ADMINISTRADOR"]),
+    oidcClaims: z.object({
+      sub: z.string().min(1),
+      iss: z.string().url(),
+      exp: z.number().positive(),
+      roles: z.array(z.string()),
+    }).optional(),
   }),
   expiresAt: z.number().int().positive(),
 });

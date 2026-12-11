@@ -252,7 +252,13 @@ auth.get("/callback", async (req,res) => {
     const identity = await finishOidc(req,res);
     const user = await resolveCampusIdentity(pool,identity);
     if (!user.active) throw Error("Cuenta inactiva");
-    await issueSessionCookie(res,{id:user.id,name:user.name,email:user.email,role:user.role});
+    await issueSessionCookie(res,{
+      id:user.id,
+      name:user.name,
+      email:user.email,
+      role:user.role,
+      ...(identity.oidcClaims ? { oidcClaims: identity.oidcClaims } : {}),
+    });
     res.redirect(303,"/");
   } catch(error) { console.error("OIDC callback:", error.code || "", error.code ? "Error de infraestructura o base de datos" : error.message); res.redirect(303,"/?oidc_error=1"); }
 });
@@ -372,6 +378,26 @@ auth.get("/session", async (req, res) => {
     return res.status(401).json({ codigo: result.codigo, message: "No hay una sesión activa." });
   }
   return res.status(200).json({ user: result.session.user });
+});
+
+// Endpoint de inspección para demostraciones: devuelve solo claims verificados del id_token OIDC.
+auth.get("/oidc/claims", requireApiAuth, (req, res) => {
+  const claims = req.authenticatedUser.oidcClaims;
+  if (!claims) {
+    return res.status(404).json({
+      codigo: "CLAIMS_OIDC_NO_DISPONIBLES",
+      message: "La sesión actual no proviene del inicio de sesión OIDC o no contiene claims de inspección.",
+    });
+  }
+  return res.status(200).json({
+    verified: true,
+    source: "id_token",
+    sub: claims.sub,
+    iss: claims.iss,
+    exp: claims.exp,
+    exp_iso: new Date(claims.exp * 1000).toISOString(),
+    roles: claims.roles,
+  });
 });
 
 auth.get("/perfil", requireApiAuth, async (req, res) => {

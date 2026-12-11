@@ -457,6 +457,8 @@ admin.get("/reportes", async (req, res) => {
          FROM dias d
          LEFT JOIN mensajes_diarios m USING (fecha)
          LEFT JOIN adjuntos_diarios a USING (fecha)
+         WHERE COALESCE(m.cantidad, 0) > 0
+            OR COALESCE(a.cantidad, 0) > 0
          ORDER BY d.fecha`,
         [parsed.data.desde, parsed.data.hasta],
       ),

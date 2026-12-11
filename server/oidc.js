@@ -71,8 +71,18 @@ export async function finishOidc(req,res) {
   if (profile.activo === false || String(profile.estado || 'ACTIVO').toUpperCase() !== 'ACTIVO') throw Error('Usuario inactivo');
   const admin = process.env.OIDC_ADMIN_ROLE || 'G07_ADMIN_MENSAJERIA';
   const roles = [claims.roles, infoRoles(profile), claims.rol, profile.rol, claims.role, profile.role].flat().filter(x=>typeof x==='string');
-  return { issuer: claims.iss, sub: claims.sub, admin: roles.includes(admin),
-    email: profile.email, emailVerified: profile.email_verified === true, emailVerificationDenied: profile.email_verified === false,
-    name: profile.name || profile.nombre_completo, carnet: profile.carnet, roles };
+  return {
+    issuer: claims.iss,
+    sub: claims.sub,
+    admin: roles.includes(admin),
+    email: profile.email,
+    emailVerified: profile.email_verified === true,
+    emailVerificationDenied: profile.email_verified === false,
+    name: profile.name || profile.nombre_completo,
+    carnet: profile.carnet,
+    roles,
+    // Se conservan únicamente los claims solicitados para inspección; nunca el JWT original.
+    oidcClaims: { sub: claims.sub, iss: claims.iss, exp: claims.exp, roles },
+  };
 }
 function infoRoles(profile) { return profile.roles; }
