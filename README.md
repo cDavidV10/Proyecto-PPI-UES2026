@@ -338,6 +338,7 @@ No se pudo completar la suite de integración en este entorno porque la instalac
 | Inicio normal | `npm start` |
 | Pruebas | `npm test` |
 | Pruebas no funcionales Docker | `npm run test:pnf` (requiere `.env.pnf`) |
+| Reconstruir/reparar la BD para Campus + JIT (esquema, `identidades_campus`, catálogos y permisos; idempotente, sin usuarios de prueba) | `npm run db:reconstruir` |
 | Esquema Campus | `npm run campus:migrar` |
 | Vincular cuenta Campus existente | `npm run campus:vincular -- --correo <correo> --carnet <carnet> --sub <uuid>` |
 | Configurar usuario mínimo de BD | `npm run db:setup-app-user` |
@@ -355,12 +356,3 @@ No se pudo completar la suite de integración en este entorno porque la instalac
 ---
 
 **Grupo 07 — Proyecto Integrador PPI 2026**
-=======
-
-### Análisis antivirus de adjuntos
-
-Los adjuntos se analizan con ClamAV antes de guardarse y enviarse. En Docker Compose, el servicio `clamav` vive dentro de la red interna y no publica el puerto 3310 al host. Si ClamAV detecta malware o no está disponible, el mensaje no se envía.
-
-Levanta el sistema con `docker compose up -d --build`. ClamAV actualiza sus firmas con FreshClam. El escáner necesita memoria adicional; consulta los [requisitos oficiales para ClamAV en Docker](https://docs.clamav.net/manual/Installing/Docker.html#memory-ram-requirements).
-
-Para ejecutar Node fuera de Docker, configura `CLAMAV_HOST` y `CLAMAV_PORT` para apuntar a una instancia ClamAV accesible. En `NODE_ENV=test`, el análisis se omite para que las pruebas de integración que no inician ClamAV sigan funcionando.

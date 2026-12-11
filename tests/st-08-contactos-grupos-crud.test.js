@@ -83,7 +83,6 @@ describe("ST-08 CRUD de contactos personales y grupos de contactos", () => {
     assert.ok([200, 204].includes(del.status));
   });
 
-<<<<<<< HEAD
   it("rechaza términos prohibidos en alias de contactos y nombres de grupos al crear y editar", async () => {
     const ana = cluster.client(0);
     await ana.login("ana.estudiante@example.test", "Prueba123!");
@@ -210,8 +209,6 @@ describe("ST-08 CRUD de contactos personales y grupos de contactos", () => {
     assert.equal(groupCount.rows[0].total, 1);
   });
 
-=======
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
   it("gestiona ciclo completo de grupos y valida membresías propias", async () => {
     const ana = cluster.client(0);
     await ana.login("ana.estudiante@example.test", "Prueba123!");

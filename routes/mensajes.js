@@ -15,10 +15,7 @@ import {
   scanAttachmentsWithAntivirus,
 } from "../server/antivirus.js";
 import { pool } from "../server/database.js";
-<<<<<<< HEAD
 import { syncIdpDirectoryForQuery } from "../server/idp.js";
-=======
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
 import { loadActiveProhibitedTerms, maskProhibitedTerms } from "../server/moderation.js";
 import { requireApiAuth } from "../server/session.js";
 
@@ -232,10 +229,7 @@ mensajes.get("/destinatarios", async (req, res) => {
   }
 
   try {
-<<<<<<< HEAD
     await syncIdpDirectoryForQuery(pool, parsed.data.q);
-=======
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     const result = await pool.query(
       `SELECT id_usuario::text AS id_usuario,
               nombre_completo,
@@ -277,22 +271,6 @@ mensajes.post("/enviar", receiveMultipart, async (req, res) => {
   const parsed = sendMessageSchema.safeParse(submittedFields);
   if (!parsed.success) {
     return res.status(422).json({ message: "Revisa destinatarios, asunto y contenido del mensaje." });
-  }
-
-  for (const file of attachments) {
-    try {
-      const scan = await scanAttachment(file.data);
-      if (scan.infected) {
-        return res.status(422).json({
-          message: `El archivo “${file.nombreOriginal}” se detectó como potencialmente malicioso y no se envió el mensaje.`,
-        });
-      }
-    } catch (error) {
-      console.error("No se pudo analizar un adjunto con ClamAV:", error.code ?? error.name ?? "Error");
-      return res.status(503).json({
-        message: "El servicio de análisis antivirus no está disponible. No se envió el mensaje; intenta de nuevo.",
-      });
-    }
   }
 
   const { to, cc, toGroups, ccGroups, subject, body } = parsed.data;

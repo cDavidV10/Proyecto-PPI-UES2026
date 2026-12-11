@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import { campusIdentityFromApiUser, resolveCampusIdentity } from "../server/campus-identity.js";
 import { oidcEnabled, beginOidc, finishOidc } from "../server/oidc.js";
 import { Router } from "express";
@@ -15,11 +14,6 @@ import {
   upsertIdpUser,
   verifyIdpAccessToken,
 } from "../server/idp.js";
-=======
-import { Router } from "express";
-import { z } from "zod";
-import { pool } from "../server/database.js";
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
 import { verifyPassword } from "../server/passwords.js";
 import { getRedisClient } from "../server/redis.js";
 import {
@@ -119,7 +113,6 @@ auth.use((_req, res, next) => {
   return next();
 });
 
-<<<<<<< HEAD
 const idpTokenSchema = z.object({
   access_token: z.string().trim().min(20).max(8192).optional(),
 }).strict();
@@ -259,13 +252,17 @@ auth.get("/callback", async (req,res) => {
     const identity = await finishOidc(req,res);
     const user = await resolveCampusIdentity(pool,identity);
     if (!user.active) throw Error("Cuenta inactiva");
-    await issueSessionCookie(res,{id:user.id,name:user.name,email:user.email,role:user.role});
+    await issueSessionCookie(res,{
+      id:user.id,
+      name:user.name,
+      email:user.email,
+      role:user.role,
+      ...(identity.oidcClaims ? { oidcClaims: identity.oidcClaims } : {}),
+    });
     res.redirect(303,"/");
   } catch(error) { console.error("OIDC callback:", error.code || "", error.code ? "Error de infraestructura o base de datos" : error.message); res.redirect(303,"/?oidc_error=1"); }
 });
 
-=======
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
 auth.post("/login", limitLoginAttempts, async (req, res) => {
   if (!req.is("application/json")) {
     return res.status(415).json({ message: "Envía los datos de acceso en formato JSON." });
@@ -277,7 +274,6 @@ auth.post("/login", limitLoginAttempts, async (req, res) => {
   }
 
   try {
-<<<<<<< HEAD
     const outcome = await resolveLoginAttempt(parsed.data.email, parsed.data.password);
     if (outcome.status === "unavailable") {
       return res.status(503).json({ codigo: outcome.codigo, message: outcome.message });
@@ -300,9 +296,10 @@ auth.post("/login", limitLoginAttempts, async (req, res) => {
       return res.status(503).json({ codigo: "SESIONES_NO_DISPONIBLES", message: error.message });
     }
     if (typeof error.message === "string" && (error.message.startsWith("JIT:") || error.message === "Cuenta local inactiva")) {
+      console.warn("Login Campus rechazado:", error.message);
       return res.status(403).json({ codigo: "VINCULACION_REQUERIDA", message: "Tu identidad de Campus requiere vinculación o revisión administrativa en Mensajería." });
     }
-    console.error("Fallo de autenticación:", error.code ?? error.name ?? "Error");
+    console.error("Fallo de autenticación:", error.code ?? error.name ?? "Error", "|", error.message, error.constraint ? `| constraint=${error.constraint}` : "", error.detail ? `| detail=${error.detail}` : "");
     return res.status(503).json({ message: "El servicio de acceso no está disponible. Intenta de nuevo." });
   }
 });
@@ -342,45 +339,19 @@ auth.post("/idp/token", limitLoginAttempts, async (req, res) => {
     const idpUser = await verifyIdpAccessToken(bearer || bodyToken);
     const syncedUser = await upsertIdpUser(pool, idpUser);
     if (!syncedUser.active) {
-=======
-    const result = await pool.query(
-      `SELECT id_usuario, nombre_completo, correo_institucional, rol, password, activo
-       FROM public.usuarios
-       WHERE lower(correo_institucional) = $1
-       LIMIT 1`,
-      [parsed.data.email],
-    );
-
-    const row = result.rowCount === 1 ? result.rows[0] : null;
-    const passwordMatches = row ? await verifyPassword(parsed.data.password, row.password) : false;
-    if (!row || !passwordMatches) {
-      return res.status(401).json({ codigo: "CREDENCIALES_INVALIDAS", message: "El correo o la contraseña no son correctos." });
-    }
-    if (!row.activo) {
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
       return res.status(403).json({ codigo: "ACCESO_DENEGADO", message: "La cuenta está deshabilitada." });
     }
 
     const user = {
-<<<<<<< HEAD
       id: syncedUser.id,
       name: syncedUser.name,
       email: syncedUser.email,
       role: syncedUser.role,
     };
-=======
-      id: String(row.id_usuario),
-      name: row.nombre_completo,
-      email: row.correo_institucional,
-      role: row.rol,
-    };
-
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     await clearLoginAttempts(req);
     await issueSessionCookie(res, user);
     return res.status(200).json({ user });
   } catch (error) {
-<<<<<<< HEAD
     if (error instanceof IdpCredentialsError) {
       return res.status(401).json({ codigo: error.codigo, message: error.message });
     }
@@ -395,13 +366,6 @@ auth.post("/idp/token", limitLoginAttempts, async (req, res) => {
     }
     console.error("Fallo intercambiando token IdP:", error.code ?? error.name ?? "Error");
     return res.status(503).json({ message: "No se pudo validar el acceso con el proveedor de identidad." });
-=======
-    if (error instanceof SessionStoreUnavailableError) {
-      return res.status(503).json({ codigo: "SESIONES_NO_DISPONIBLES", message: error.message });
-    }
-    console.error("Fallo de autenticación PostgreSQL:", error.code ?? error.name ?? "Error");
-    return res.status(503).json({ message: "El servicio de acceso no está disponible. Intenta de nuevo." });
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
   }
 });
 
@@ -414,6 +378,26 @@ auth.get("/session", async (req, res) => {
     return res.status(401).json({ codigo: result.codigo, message: "No hay una sesión activa." });
   }
   return res.status(200).json({ user: result.session.user });
+});
+
+// Endpoint de inspección para demostraciones: devuelve solo claims verificados del id_token OIDC.
+auth.get("/oidc/claims", requireApiAuth, (req, res) => {
+  const claims = req.authenticatedUser.oidcClaims;
+  if (!claims) {
+    return res.status(404).json({
+      codigo: "CLAIMS_OIDC_NO_DISPONIBLES",
+      message: "La sesión actual no proviene del inicio de sesión OIDC o no contiene claims de inspección.",
+    });
+  }
+  return res.status(200).json({
+    verified: true,
+    source: "id_token",
+    sub: claims.sub,
+    iss: claims.iss,
+    exp: claims.exp,
+    exp_iso: new Date(claims.exp * 1000).toISOString(),
+    roles: claims.roles,
+  });
 });
 
 auth.get("/perfil", requireApiAuth, async (req, res) => {

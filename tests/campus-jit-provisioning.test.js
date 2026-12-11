@@ -140,6 +140,22 @@ describe('Aprovisionamiento automático JIT de Campus', () => {
     }
   });
 
+  it('con OIDC_JIT_LINK_BY_EMAIL=true vincula una cuenta preexistente aunque el carnet no coincida', async () => {
+    const prevJit = process.env.OIDC_JIT_ENABLED, prevLink = process.env.OIDC_JIT_LINK_BY_EMAIL;
+    process.env.OIDC_JIT_ENABLED = 'true';
+    process.env.OIDC_JIT_LINK_BY_EMAIL = 'true';
+    const pool = makePool({ id_usuario: 79, identificador_externo: 'PA24015', nombre_completo: 'Pedro', correo_institucional: 'pa24015@ues.edu.sv', rol: 'ESTUDIANTE', activo: true, idp_id: null });
+    try {
+      const user = await resolveCampusIdentity(pool, { issuer: 'https://campus.example.edu', sub: '01a26281-0762-7a0c-aa01-100504ace88d', email: 'pa24015@ues.edu.sv', carnet: null, roles: ['ESTUDIANTE'], emailVerificationDenied: false });
+      assert.equal(user.id, '79');
+      assert.equal(pool.state.identity.id_usuario, 79);
+      assert.equal(pool.state.mailboxes.length, 2);
+    } finally {
+      if (prevJit === undefined) delete process.env.OIDC_JIT_ENABLED; else process.env.OIDC_JIT_ENABLED = prevJit;
+      if (prevLink === undefined) delete process.env.OIDC_JIT_LINK_BY_EMAIL; else process.env.OIDC_JIT_LINK_BY_EMAIL = prevLink;
+    }
+  });
+
   it('rechaza perfiles sin rol reconocido y nunca crea un administrador por rol institucional genérico', async () => {
     const previous = process.env.OIDC_JIT_ENABLED;
     process.env.OIDC_JIT_ENABLED = 'true';

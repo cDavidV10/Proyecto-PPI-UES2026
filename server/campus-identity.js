@@ -59,7 +59,11 @@ export async function resolveCampusIdentity(pool, identity) {
         // el correo institucional (consulta única) y el carnet exacto autenticado por Campus.
         // Si falta cualquiera de esas coincidencias, se conserva la revisión administrativa.
         const sameInstitutionalAccount = Boolean(campusCarnet && localCarnet && campusCarnet === localCarnet);
-        if (!sameProviderSubject && !sameInstitutionalAccount && identity.emailVerified !== true) {
+        // Opt-in (OIDC_JIT_LINK_BY_EMAIL=true): Campus ya autenticó al usuario y su correo
+        // institucional coincide con una única cuenta local activa sin idp_id ni vínculo previo.
+        // Útil para migrar buzones históricos cuando el carnet local no coincide con el de Campus.
+        const linkByEmail = process.env.OIDC_JIT_LINK_BY_EMAIL === 'true';
+        if (!sameProviderSubject && !sameInstitutionalAccount && !linkByEmail && identity.emailVerified !== true) {
           throw Error('JIT: vinculación de buzón existente requiere correo verificado');
         }
         if (!u.activo || (u.idp_id && !sameProviderSubject)) throw Error('JIT: cuenta inactiva o identidad en conflicto');
@@ -67,7 +71,7 @@ export async function resolveCampusIdentity(pool, identity) {
         if (prior.rowCount) throw Error('JIT: cuenta ya vinculada a otra identidad');
         // No se permite vincular por correo solamente. La coincidencia exacta del carnet
         // institucional o un email verificado con confianza explícita son los únicos caminos.
-        if (!sameProviderSubject && !sameInstitutionalAccount && process.env.OIDC_JIT_TRUST_VERIFIED_EMAIL !== 'true') {
+        if (!sameProviderSubject && !sameInstitutionalAccount && !linkByEmail && process.env.OIDC_JIT_TRUST_VERIFIED_EMAIL !== 'true') {
           throw Error('JIT: vinculación existente requiere revisión administrativa');
         }
       } else {

@@ -1,0 +1,417 @@
+{
+  "info": {
+    "_postman_id": "7b42e5a1-7f6c-4dcb-9d83-uesmensajeria",
+    "name": "Mensajería UES - API Etapa 2",
+    "description": "Colección de demostración para login, health, inspección de claims OIDC e integración externa con X-API-Key. Configure las variables de colección antes de ejecutar.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://localhost:9443",
+      "type": "string"
+    },
+    {
+      "key": "email",
+      "value": "usuario@ues.edu.sv",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "CAMBIAR_CONTRASENA",
+      "type": "string"
+    },
+    {
+      "key": "apiKey",
+      "value": "CAMBIAR_EXTERNAL_API_KEY",
+      "type": "string"
+    },
+    {
+      "key": "destinatario",
+      "value": "destinatario@ues.edu.sv",
+      "type": "string"
+    },
+    {
+      "key": "idempotencyKey",
+      "value": "postman-demo-409-001",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Autenticación y sesión",
+      "item": [
+        {
+          "name": "Login - 200 / 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login"
+            },
+            "description": "Inicia sesión. Con credenciales válidas devuelve 200 y establece la cookie de sesión; con credenciales incorrectas devuelve 401."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Respuesta de login', function () { pm.expect([200, 401, 403, 503]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) { pm.test('Incluye usuario autenticado', function () { pm.expect(pm.response.json()).to.have.property('user'); }); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inspeccionar JWT OIDC - 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/oidc/claims"
+            },
+            "description": "Requiere iniciar sesión mediante OIDC y conservar la cookie de sesión. Muestra únicamente claims verificados del id_token: sub, iss, exp y roles. Si la sesión no proviene de OIDC, devuelve 404; sin sesión, 401."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Claims OIDC o respuesta esperada por sesión', function () { pm.expect([200, 401, 404]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) { pm.test('Muestra los claims requeridos', function () { const j = pm.response.json(); ['sub','iss','exp','roles'].forEach(k => pm.expect(j).to.have.property(k)); pm.expect(j.verified).to.eql(true); }); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 - Intercambio de token deshabilitado en modo LOCAL",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"access_token\": \"TOKEN_DE_PRUEBA_NO_VALIDO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/idp/token"
+            },
+            "description": "Devuelve 403 cuando AUTH_MODE=LOCAL o cuando el flujo OIDC está habilitado. En otros modos, el resultado depende de la validez del token y la configuración del IdP."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Acceso al intercambio de token', function () { pm.expect([403, 401, 422, 503]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Estado del servicio",
+      "item": [
+        {
+          "name": "Health - 200 o 503 según dependencias",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/health"
+            },
+            "description": "Consulta el estado del servicio y sus dependencias PostgreSQL, Redis, antivirus e IdP."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Health responde', function () { pm.expect([200, 503]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200 || pm.response.code === 503) { pm.test('Incluye estado y servicios', function () { const j = pm.response.json(); pm.expect(j).to.have.property('services'); pm.expect(j).to.have.property('node'); }); }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Integración externa X-API-Key",
+      "item": [
+        {
+          "name": "Notificación externa - 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": \"POSTMAN_DEMO\",\n  \"asunto\": \"Prueba de integración\",\n  \"cuerpo\": \"Notificación enviada desde la colección Postman.\",\n  \"destinatario\": \"{{destinatario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/integracion/notificaciones"
+            },
+            "description": "Envía una notificación al buzón del destinatario. Requiere EXTERNAL_API_KEY configurada en el servidor."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Resultado de integración', function () { pm.expect([201, 401, 422, 503]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 - Falta X-API-Key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": \"POSTMAN_DEMO\",\n  \"asunto\": \"Prueba 401\",\n  \"cuerpo\": \"Solicitud sin credencial.\",\n  \"destinatario\": \"{{destinatario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/integracion/notificaciones"
+            },
+            "description": "Demuestra que la API rechaza la solicitud cuando no se envía X-API-Key."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Devuelve 401 sin API key', function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "415 - Tipo de contenido incorrecto",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "esto no es JSON"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/integracion/notificaciones"
+            },
+            "description": "Con API key válida, demuestra el rechazo de un Content-Type distinto de application/json."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Devuelve 415 por tipo de contenido', function () { pm.response.to.have.status(415); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 - JSON con campos requeridos ausentes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": \"POSTMAN_DEMO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/integracion/notificaciones"
+            },
+            "description": "Con API key válida, demuestra la validación del cuerpo JSON incompleto."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Devuelve 422 por validación', function () { pm.response.to.have.status(422); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 - Preparar clave de idempotencia",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": \"POSTMAN_DEMO\",\n  \"asunto\": \"Contenido original\",\n  \"cuerpo\": \"Primera solicitud para reservar la clave de idempotencia.\",\n  \"destinatario\": \"{{destinatario}}\",\n  \"clave_idempotencia\": \"{{idempotencyKey}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/integracion/notificaciones"
+            },
+            "description": "Ejecutar primero. Crea la notificación con la clave de idempotencia indicada. Puede responder 201 o 200 si ya se había procesado con el mismo contenido."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Primera solicitud registrada', function () { pm.expect([200, 201]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 - Reutilizar clave con contenido diferente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": \"POSTMAN_DEMO\",\n  \"asunto\": \"Contenido modificado\",\n  \"cuerpo\": \"Misma clave de idempotencia pero contenido diferente.\",\n  \"destinatario\": \"{{destinatario}}\",\n  \"clave_idempotencia\": \"{{idempotencyKey}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/integracion/notificaciones"
+            },
+            "description": "Ejecutar después de Preparar clave de idempotencia. Reutiliza la clave con contenido distinto y debe devolver 409."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Devuelve 409 por conflicto de idempotencia', function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

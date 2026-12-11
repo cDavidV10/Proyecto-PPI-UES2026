@@ -84,7 +84,6 @@ export async function censorText(dbClient, value) {
   const terms = await loadActiveProhibitedTerms(dbClient);
   return maskProhibitedTerms(value, terms);
 }
-<<<<<<< HEAD
 
 
 /**
@@ -96,5 +95,3 @@ export async function hasProhibitedTerms(dbClient, value) {
   const terms = await loadActiveProhibitedTerms(dbClient);
   return maskProhibitedTerms(value, terms).changed;
 }
-=======
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896

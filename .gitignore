@@ -20,8 +20,5 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 .vscode/
-<<<<<<< HEAD
 
 secrets/campus/client_secret
-=======
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896

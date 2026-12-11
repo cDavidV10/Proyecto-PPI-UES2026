@@ -2,10 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../server/database.js";
 import { requireApiAuth } from "../server/session.js";
-<<<<<<< HEAD
 import { hasProhibitedTerms } from "../server/moderation.js";
-=======
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
 
 export const grupos = Router();
 
@@ -72,13 +69,10 @@ grupos.post("/", async (req, res) => {
   if (!parsed.success) return invalid(res, "El nombre del grupo debe tener entre 1 y 100 caracteres.");
 
   try {
-<<<<<<< HEAD
     if (await hasProhibitedTerms(pool, parsed.data.nombre_grupo)) {
       return invalid(res, "El nombre del grupo contiene términos no permitidos. Elige otro nombre.");
     }
 
-=======
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     const result = await pool.query(
       `INSERT INTO public.grupos_contactos (id_propietario, nombre_grupo)
        VALUES ($1, $2)
@@ -118,13 +112,10 @@ grupos.patch("/:id", async (req, res) => {
   if (!groupId.success || !parsed.success) return invalid(res, "Revisa el identificador y el nombre del grupo.");
 
   try {
-<<<<<<< HEAD
     if (await hasProhibitedTerms(pool, parsed.data.nombre_grupo)) {
       return invalid(res, "El nombre del grupo contiene términos no permitidos. Elige otro nombre.");
     }
 
-=======
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     const result = await pool.query(
       `UPDATE public.grupos_contactos
        SET nombre_grupo = $3

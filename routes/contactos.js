@@ -2,10 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../server/database.js";
 import { requireApiAuth } from "../server/session.js";
-<<<<<<< HEAD
 import { hasProhibitedTerms } from "../server/moderation.js";
-=======
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
 
 export const contactos = Router();
 
@@ -140,13 +137,10 @@ contactos.post("/", async (req, res) => {
   if (!parsed.success) return validationError(res, "Selecciona una cuenta válida del campus y revisa el alias.");
 
   try {
-<<<<<<< HEAD
     if (parsed.data.alias && await hasProhibitedTerms(pool, parsed.data.alias)) {
       return validationError(res, "El alias contiene términos no permitidos. Elige otro nombre.");
     }
 
-=======
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     const result = await pool.query(
       `INSERT INTO public.contactos_personales (id_propietario, id_usuario_contacto, alias)
        SELECT $1, u.id_usuario, $3
@@ -188,13 +182,10 @@ contactos.patch("/:id", async (req, res) => {
     );
     if (existing.rowCount !== 1) return res.status(404).json({ message: "No se encontró ese contacto en tu agenda." });
 
-<<<<<<< HEAD
     if (parsed.data.alias && await hasProhibitedTerms(pool, parsed.data.alias)) {
       return validationError(res, "El alias contiene términos no permitidos. Elige otro nombre.");
     }
 
-=======
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     if (parsed.data.id_usuario !== undefined) {
       const validUser = await pool.query(
         `SELECT 1 FROM public.usuarios
