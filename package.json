@@ -15,13 +15,9 @@
     "db:seed": "node --env-file-if-exists=.env ./db/seed.js",
     "db:setup-app-user": "node --env-file-if-exists=.env ./db/setup-app-user.js",
     "test": "node --test --test-concurrency=1 ./tests/*.test.js",
-<<<<<<< HEAD
     "test:pnf": "node ./tests/run-pnf.mjs",
     "campus:migrar": "node --env-file-if-exists=.env ./db/campus-migrar.js",
     "campus:vincular": "node --env-file-if-exists=.env ./db/campus-vincular.js"
-=======
-    "test:pnf": "node --env-file-if-exists=.env ./tests/pnf-docker.mjs"
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
   },
   "keywords": [],
   "author": "",
