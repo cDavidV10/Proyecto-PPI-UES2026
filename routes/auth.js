@@ -258,13 +258,6 @@ auth.get("/callback", async (req,res) => {
 });
 
 auth.post("/login", limitLoginAttempts, async (req, res) => {
-  if (oidcEnabled()) {
-    return res.status(403).json({
-      codigo: "OIDC_REQUERIDO",
-      message: "El acceso institucional requiere el boton Iniciar sesion con Campus.",
-    });
-  }
-
   if (!req.is("application/json")) {
     return res.status(415).json({ message: "Envía los datos de acceso en formato JSON." });
   }
@@ -296,7 +289,11 @@ auth.post("/login", limitLoginAttempts, async (req, res) => {
     if (error instanceof SessionStoreUnavailableError) {
       return res.status(503).json({ codigo: "SESIONES_NO_DISPONIBLES", message: error.message });
     }
-    if (typeof error.message === "string" && (error.message.startsWith("JIT:") || error.message === "Cuenta local inactiva")) {
+    if (typeof error.message === "string" && (
+      error.message.startsWith("JIT:")
+      || error.message.startsWith("Identidad Campus sin vincular")
+      || error.message === "Cuenta local inactiva"
+    )) {
       return res.status(403).json({ codigo: "VINCULACION_REQUERIDA", message: "Tu identidad de Campus requiere vinculación o revisión administrativa en Mensajería." });
     }
     console.error("Fallo de autenticación:", error.code ?? error.name ?? "Error");

@@ -303,6 +303,10 @@ export async function authenticateWithIdp(email, password) {
     throw new IdpUnavailableError("Falta IDP_BASE_URL en la configuración.");
   }
 
+  if (new URL(settings.apiBase).protocol !== "https:") {
+    throw new IdpUnavailableError("La validaciÃ³n de credenciales de Campus requiere una conexiÃ³n HTTPS.");
+  }
+
   const ca = getCaCertificate(settings);
   const response = await idpHttpRequest(`${settings.apiBase}/auth/login`, {
     method: "POST",

@@ -6,7 +6,7 @@ Sistema web de mensajería institucional desarrollado para el Proyecto Integrado
 
 ## 1. Funcionalidades principales
 
-- Inicio de sesion mediante OIDC, con las credenciales introducidas directamente en Campus.
+- Inicio de sesion con credenciales verificadas por la API HTTPS de Campus; Mensajeria no las almacena.
 - Vinculacion explicita por issuer + sub de cuentas previamente aprobadas; el aprovisionamiento automatico esta desactivado.
 - Buzones de entrada y salida, envío y consulta de mensajes.
 - Contactos personales y grupos de contactos.
@@ -256,8 +256,8 @@ La API también incluye `GET /api/v1/integracion/usuarios/buscar?q=<correo-o-ide
 
 La configuración principal está documentada en [docs/INTEGRACION-CAMPUS.md](docs/INTEGRACION-CAMPUS.md). En resumen:
 
-- El acceso institucional usa OIDC Authorization Code con PKCE y redirige al portal Campus.
-- La contrasena se introduce en Campus; Mensajeria recibe el callback firmado y crea la sesion local.
+- AUTH_MODE=IDP valida las credenciales mediante la API HTTPS de Campus.
+- El formulario envia las credenciales al backend de Mensajeria, que las verifica con Campus y no las persiste.
 - La identidad institucional se relaciona por `issuer + sub`, no solamente por correo.
 - Los roles de Campus se traducen a roles locales; un rol de otra aplicación no concede privilegios de administrador de Mensajería.
 - Las cuentas inactivas o perfiles sin rol reconocido no deben obtener acceso.
