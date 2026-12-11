@@ -15,6 +15,10 @@ import {
   scanAttachmentsWithAntivirus,
 } from "../server/antivirus.js";
 import { pool } from "../server/database.js";
+<<<<<<< HEAD
+import { syncIdpDirectoryForQuery } from "../server/idp.js";
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
 import { loadActiveProhibitedTerms, maskProhibitedTerms } from "../server/moderation.js";
 import { requireApiAuth } from "../server/session.js";
 
@@ -228,6 +232,10 @@ mensajes.get("/destinatarios", async (req, res) => {
   }
 
   try {
+<<<<<<< HEAD
+    await syncIdpDirectoryForQuery(pool, parsed.data.q);
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     const result = await pool.query(
       `SELECT id_usuario::text AS id_usuario,
               nombre_completo,

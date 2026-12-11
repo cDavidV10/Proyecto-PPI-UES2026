@@ -84,3 +84,17 @@ export async function censorText(dbClient, value) {
   const terms = await loadActiveProhibitedTerms(dbClient);
   return maskProhibitedTerms(value, terms);
 }
+<<<<<<< HEAD
+
+
+/**
+ * Indica si un texto contiene algún término prohibido activo.
+ * Se utiliza para nombres y alias que deben rechazarse, no enmascararse.
+ */
+export async function hasProhibitedTerms(dbClient, value) {
+  if (typeof value !== "string" || value.trim().length === 0) return false;
+  const terms = await loadActiveProhibitedTerms(dbClient);
+  return maskProhibitedTerms(value, terms).changed;
+}
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896

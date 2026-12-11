@@ -83,6 +83,135 @@ describe("ST-08 CRUD de contactos personales y grupos de contactos", () => {
     assert.ok([200, 204].includes(del.status));
   });
 
+<<<<<<< HEAD
+  it("rechaza términos prohibidos en alias de contactos y nombres de grupos al crear y editar", async () => {
+    const ana = cluster.client(0);
+    await ana.login("ana.estudiante@example.test", "Prueba123!");
+
+    await cluster.dbPool.query(
+      `INSERT INTO public.terminos_prohibidos (termino, mascara, activo)
+       VALUES ('odio', '****', TRUE)
+       ON CONFLICT (termino) DO UPDATE SET activo = TRUE`,
+    );
+
+    const blockedAlias = await ana.request("/api/v1/contactos", {
+      method: "POST",
+      body: { id_usuario: "6", alias: "Odio" },
+    });
+    assert.equal(blockedAlias.status, 422);
+    assert.match(blockedAlias.data.message, /términos no permitidos/i);
+
+    const validContact = await ana.request("/api/v1/contactos", {
+      method: "POST",
+      body: { id_usuario: "6", alias: "Valeria" },
+    });
+    assert.equal(validContact.status, 201);
+
+    const blockedAliasUpdate = await ana.request(`/api/v1/contactos/${validContact.data.id_contacto}`, {
+      method: "PATCH",
+      body: { alias: "odio" },
+    });
+    assert.equal(blockedAliasUpdate.status, 422);
+
+    const blockedGroup = await ana.request("/api/v1/grupos", {
+      method: "POST",
+      body: { nombre_grupo: "Grupo de ODIO" },
+    });
+    assert.equal(blockedGroup.status, 422);
+
+    const validGroup = await ana.request("/api/v1/grupos", {
+      method: "POST",
+      body: { nombre_grupo: "Grupo de estudio" },
+    });
+    assert.equal(validGroup.status, 201);
+
+    const blockedGroupRename = await ana.request(`/api/v1/grupos/${validGroup.data.id_grupo}`, {
+      method: "PATCH",
+      body: { nombre_grupo: "Odio" },
+    });
+    assert.equal(blockedGroupRename.status, 422);
+  });
+
+  it("permite agregar contactos recíprocos simultáneamente y evita duplicados concurrentes", async () => {
+    const ana = cluster.client(0);
+    const valeria = cluster.client(1);
+    await Promise.all([
+      ana.login("ana.estudiante@example.test", "Prueba123!"),
+      valeria.login("vr24001@ues.edu.sv", "Prueba123!"),
+    ]);
+
+    // Ana agrega a Valeria mientras Valeria agrega a Ana: son dos relaciones independientes.
+    const reciprocal = await Promise.all([
+      ana.request("/api/v1/contactos", {
+        method: "POST",
+        body: { id_usuario: "6", alias: "Valeria" },
+      }),
+      valeria.request("/api/v1/contactos", {
+        method: "POST",
+        body: { id_usuario: "1", alias: "Ana" },
+      }),
+    ]);
+    assert.deepEqual(reciprocal.map((response) => response.status), [201, 201]);
+
+    const [anaCount, valeriaCount] = await Promise.all([
+      cluster.dbPool.query(
+        `SELECT COUNT(*)::int AS total FROM public.contactos_personales
+         WHERE id_propietario = 1 AND id_usuario_contacto = 6`,
+      ),
+      cluster.dbPool.query(
+        `SELECT COUNT(*)::int AS total FROM public.contactos_personales
+         WHERE id_propietario = 6 AND id_usuario_contacto = 1`,
+      ),
+    ]);
+    assert.equal(anaCount.rows[0].total, 1);
+    assert.equal(valeriaCount.rows[0].total, 1);
+
+    // Dos solicitudes simultáneas del mismo propietario al mismo destinatario no duplican la fila.
+    const concurrentDuplicates = await Promise.all([
+      ana.request("/api/v1/contactos", {
+        method: "POST",
+        body: { id_usuario: "7", alias: "Pedro" },
+      }),
+      ana.request("/api/v1/contactos", {
+        method: "POST",
+        body: { id_usuario: "7", alias: "Pedro duplicado" },
+      }),
+    ]);
+    assert.deepEqual(
+      concurrentDuplicates.map((response) => response.status).sort((a, b) => a - b),
+      [201, 409],
+    );
+
+    const duplicateCount = await cluster.dbPool.query(
+      `SELECT COUNT(*)::int AS total FROM public.contactos_personales
+       WHERE id_propietario = 1 AND id_usuario_contacto = 7`,
+    );
+    assert.equal(duplicateCount.rows[0].total, 1);
+
+    const concurrentGroups = await Promise.all([
+      ana.request("/api/v1/grupos", {
+        method: "POST",
+        body: { nombre_grupo: "Grupo concurrente" },
+      }),
+      ana.request("/api/v1/grupos", {
+        method: "POST",
+        body: { nombre_grupo: "Grupo concurrente" },
+      }),
+    ]);
+    assert.deepEqual(
+      concurrentGroups.map((response) => response.status).sort((a, b) => a - b),
+      [201, 409],
+    );
+
+    const groupCount = await cluster.dbPool.query(
+      `SELECT COUNT(*)::int AS total FROM public.grupos_contactos
+       WHERE id_propietario = 1 AND nombre_grupo = 'Grupo concurrente'`,
+    );
+    assert.equal(groupCount.rows[0].total, 1);
+  });
+
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
   it("gestiona ciclo completo de grupos y valida membresías propias", async () => {
     const ana = cluster.client(0);
     await ana.login("ana.estudiante@example.test", "Prueba123!");

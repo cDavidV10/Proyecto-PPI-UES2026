@@ -211,12 +211,35 @@ async function waitForAllThreeNodes(timeoutMs = 35000) {
 }
 
 async function run() {
+<<<<<<< HEAD
+  assert.ok(EXTERNAL_API_KEY, "EXTERNAL_API_KEY debe estar definida en .env.pnf.");
+
+  const migrationPool = createMigrationPool();
+  let node1Stopped = false;
+  let pnfArtifactsTouched = false;
+
+  try {
+    const dbInfo = await migrationPool.query("SELECT current_database() AS db_name");
+    const actualDbName = String(dbInfo.rows[0]?.db_name || "");
+    assert.match(
+      actualDbName,
+      /_(test|dev)$/i,
+      `Por seguridad, las PNF solo pueden ejecutarse en una BD terminada en _test o _dev. BD conectada: ${actualDbName}. No se modificaron datos.`
+    );
+
+    const authConfig = await httpsRequest("/api/v1/auth/config");
+    assert.equal(authConfig.status, 200, `No se pudo consultar configuración de autenticación: ${authConfig.rawBody}`);
+    assert.equal(authConfig.data?.authMode, "LOCAL", `El stack PNF debe usar AUTH_MODE=LOCAL; recibido: ${authConfig.data?.authMode}`);
+    assert.equal(authConfig.data?.oidcEnabled, false, "El stack PNF debe tener OIDC_ISSUER vacío para no depender de Campus.");
+
+=======
   assert.ok(EXTERNAL_API_KEY, "EXTERNAL_API_KEY debe estar definida en el entorno (.env).");
 
   const migrationPool = createMigrationPool();
   let node1Stopped = false;
 
   try {
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     const nginxHealth = await httpsRequest("/nginx-health");
     assert.equal(nginxHealth.status, 200, "Nginx /nginx-health debe responder 200.");
 
@@ -227,6 +250,10 @@ async function run() {
       `Se esperaban los 3 nodos activos detrás de Nginx, se observaron: ${initialNodes.join(", ")}`,
     );
 
+<<<<<<< HEAD
+    pnfArtifactsTouched = true;
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     const pnfUser = await preparePnfRunner(migrationPool);
     const sessionA = await loginThroughNginx(pnfUser.email, pnfUser.password);
 
@@ -430,7 +457,13 @@ async function run() {
         // Mejor esfuerzo de recuperación
       }
     }
+<<<<<<< HEAD
+    if (pnfArtifactsTouched) {
+      await cleanupPnfArtifacts(migrationPool).catch(() => {});
+    }
+=======
     await cleanupPnfArtifacts(migrationPool).catch(() => {});
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     await migrationPool.end().catch(() => {});
   }
 }

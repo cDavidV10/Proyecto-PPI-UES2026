@@ -1,7 +1,15 @@
+<<<<<<< HEAD
+const CACHE_VERSION = "ues-mensajeria-pwa-v4";
+const PRECACHE_URLS = [
+  "/offline.html",
+  "/tailwind.css",
+  "/layout.css?v=1",
+=======
 const CACHE_VERSION = "ues-mensajeria-pwa-v1";
 const PRECACHE_URLS = [
   "/offline.html",
   "/tailwind.css",
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
   "/logo-ues.png?v=1",
   "/favicon.ico?v=1",
   "/pwa-192.png?v=1",

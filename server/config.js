@@ -79,6 +79,15 @@ function parseAntivirusMode(value) {
   return "INVALIDO";
 }
 
+<<<<<<< HEAD
+function parseAuthMode(value) {
+  const normalized = String(value ?? "LOCAL").trim().toUpperCase();
+  if (["LOCAL", "HYBRID", "IDP"].includes(normalized)) return normalized;
+  return "INVALIDO";
+}
+
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
 export const antivirusConfig = {
   modo: parseAntivirusMode(process.env.AV_MODO),
   rawModo: String(process.env.AV_MODO ?? "HABILITADO").trim() || "HABILITADO",
@@ -89,3 +98,20 @@ export const antivirusConfig = {
   clamdHost: process.env.CLAMD_HOST?.trim() || "",
   clamdPort: parseBoundedInt(process.env.CLAMD_PORT, 3310, 1, 65535),
 };
+<<<<<<< HEAD
+
+export const idpConfig = {
+  authMode: parseAuthMode(process.env.AUTH_MODE),
+  rawAuthMode: String(process.env.AUTH_MODE ?? "LOCAL").trim() || "LOCAL",
+  baseUrl: process.env.IDP_BASE_URL?.trim() || "",
+  apiKey: process.env.IDP_API_KEY?.trim() || "",
+  publicKeyPath: process.env.IDP_PUBLIC_KEY_PATH?.trim() || "",
+  issuer: process.env.IDP_ISSUER?.trim() || "",
+  audience: process.env.IDP_AUDIENCE?.trim() || "campus-api",
+  caCertPath: process.env.IDP_CA_CERT_PATH?.trim() || "",
+  timeoutMs: parseBoundedInt(process.env.IDP_TIMEOUT_MS, 5000, 200, 30000),
+  directorySync: String(process.env.IDP_DIRECTORY_SYNC ?? "true").trim().toLowerCase() !== "false",
+  syncIntervalMs: parseBoundedInt(process.env.IDP_SYNC_INTERVAL_MS, 300000, 10000, 3600000),
+};
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896

@@ -94,7 +94,11 @@ export async function issueSessionCookie(res, user) {
   res.cookie(authConfig.cookieName, token, {
     httpOnly: true,
     secure: authConfig.cookieSecure,
+<<<<<<< HEAD
+    sameSite: process.env.OIDC_ISSUER ? "lax" : "strict",
+=======
     sameSite: "strict",
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     path: "/",
     maxAge: authConfig.sessionDurationSeconds * 1000,
   });
@@ -136,7 +140,11 @@ export function clearSessionCookie(res) {
   res.clearCookie(authConfig.cookieName, {
     httpOnly: true,
     secure: authConfig.cookieSecure,
+<<<<<<< HEAD
+    sameSite: process.env.OIDC_ISSUER ? "lax" : "strict",
+=======
     sameSite: "strict",
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     path: "/",
   });
 }

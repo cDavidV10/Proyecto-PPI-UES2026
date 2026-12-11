@@ -4,6 +4,10 @@ import { z } from "zod";
 import { checkAntivirusHealth } from "../server/antivirus.js";
 import { appConfig, externalConfig } from "../server/config.js";
 import { checkDatabaseConnection, pool } from "../server/database.js";
+<<<<<<< HEAD
+import { checkIdpHealth, isUuid, syncIdpDirectoryForTargets } from "../server/idp.js";
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
 import { checkRedisConnection, publishIntegrationEvent } from "../server/redis.js";
 
 export const healthRouter = Router();
@@ -26,6 +30,18 @@ const notificationSchema = z.object({
   }
 });
 
+<<<<<<< HEAD
+const institutionalMailSchema = z.object({
+  para: z.string().trim().min(1).max(180),
+  asunto: z.string().trim().min(1).max(150),
+  html: z.string().max(40000).optional().default(""),
+  texto: z.string().max(10000).optional().default(""),
+  origen: z.string().trim().min(1).max(100).optional().default("IDP_CAMPUS"),
+  clave_idempotencia: z.string().trim().min(1).max(120).optional(),
+}).strict();
+
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
 const userLookupSchema = z.object({
   q: z.string().trim().min(1).max(180),
 }).strict();
@@ -89,9 +105,16 @@ async function handleHealthCheck(_req, res) {
     postgresOk = false;
   }
 
+<<<<<<< HEAD
+  const [redisStatus, antivirusStatus, idpStatus] = await Promise.all([
+    checkRedisConnection(),
+    checkAntivirusHealth(),
+    checkIdpHealth(),
+=======
   const [redisStatus, antivirusStatus] = await Promise.all([
     checkRedisConnection(),
     checkAntivirusHealth(),
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
   ]);
   const redisText = redisStatus === "disabled" ? "disabled" : redisStatus ? "up" : "down";
   const ok = postgresOk && (redisStatus === "disabled" || redisStatus === true);
@@ -106,6 +129,10 @@ async function handleHealthCheck(_req, res) {
       postgres: postgresOk ? "up" : "down",
       redis: redisText,
       antivirus: antivirusStatus,
+<<<<<<< HEAD
+      idp: idpStatus,
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     },
   });
 }
@@ -125,10 +152,20 @@ integracion.get("/usuarios/buscar", async (req, res) => {
 
   try {
     const query = parsed.data.q;
+<<<<<<< HEAD
+    await syncIdpDirectoryForTargets(pool, [query]);
+    const numericId = /^[1-9]\d{0,18}$/.test(query) ? query : null;
+    const uuidValue = isUuid(query) ? query.toLowerCase() : null;
+    const result = await pool.query(
+      `SELECT id_usuario::text AS id_usuario,
+              identificador_externo,
+              idp_id::text AS idp_id,
+=======
     const numericId = /^[1-9]\d{0,18}$/.test(query) ? query : null;
     const result = await pool.query(
       `SELECT id_usuario::text AS id_usuario,
               identificador_externo,
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
               nombre_completo,
               correo_institucional,
               rol,
@@ -137,10 +174,18 @@ integracion.get("/usuarios/buscar", async (req, res) => {
        WHERE lower(correo_institucional) = lower($1)
           OR identificador_externo = $1
           OR ($2::bigint IS NOT NULL AND id_usuario = $2::bigint)
+<<<<<<< HEAD
+          OR ($3::uuid IS NOT NULL AND idp_id = $3::uuid)
+          OR nombre_completo ILIKE '%' || $1 || '%'
+       ORDER BY activo DESC, nombre_completo
+       LIMIT 20`,
+      [query, numericId, uuidValue],
+=======
           OR nombre_completo ILIKE '%' || $1 || '%'
        ORDER BY activo DESC, nombre_completo
        LIMIT 20`,
       [query, numericId],
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     );
     return res.status(200).json({ items: result.rows });
   } catch (error) {
@@ -186,6 +231,67 @@ async function inspectIdempotentNotification(queryable, claveIdempotencia, expec
   return { matches, row };
 }
 
+<<<<<<< HEAD
+function htmlToReadableText(rawHtml) {
+  return String(rawHtml ?? "")
+    .replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li|tr|h[1-6])>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, "\"")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+async function resolveExternalRecipients(queryable, rawTargets) {
+  const emailTargets = rawTargets.map((target) => target.toLowerCase());
+  const numericIds = rawTargets.filter((target) => /^[1-9]\d{0,18}$/.test(target));
+  const uuidTargets = rawTargets.filter((target) => isUuid(target)).map((target) => target.toLowerCase());
+
+  const usersResult = await queryable.query(
+    `SELECT id_usuario::text AS id_usuario,
+            idp_id::text AS idp_id,
+            identificador_externo,
+            lower(correo_institucional) AS correo_institucional
+     FROM public.usuarios
+     WHERE activo = TRUE
+       AND (
+         lower(correo_institucional) = ANY($1::text[])
+         OR identificador_externo = ANY($2::text[])
+         OR id_usuario = ANY($3::bigint[])
+         OR idp_id = ANY($4::uuid[])
+       )`,
+    [emailTargets, rawTargets, numericIds, uuidTargets],
+  );
+
+  const matchedUsers = new Map();
+  const missingTargets = [];
+  for (const target of rawTargets) {
+    const normalized = target.toLowerCase();
+    const user = usersResult.rows.find(
+      (row) => row.correo_institucional === normalized
+        || row.identificador_externo === target
+        || row.idp_id === normalized
+        || row.id_usuario === target,
+    );
+    if (!user) {
+      missingTargets.push(target);
+    } else {
+      matchedUsers.set(user.id_usuario, user);
+    }
+  }
+
+  return { matchedUsers, missingTargets };
+}
+
+async function deliverExternalNotification({ req, res, origen, asunto, cuerpo, rawTargets, claveIdempotencia }) {
+=======
 integracion.post("/notificaciones", async (req, res) => {
   if (!req.is("application/json")) {
     return res.status(415).json({ message: "Envía la notificación externa en formato application/json." });
@@ -205,6 +311,7 @@ integracion.post("/notificaciones", async (req, res) => {
     ...(destinatarios ?? []),
   ])];
 
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
   if (rawTargets.length > 50) {
     return res.status(422).json({ message: "No puedes enviar una notificación a más de 50 destinatarios por solicitud." });
   }
@@ -212,6 +319,17 @@ integracion.post("/notificaciones", async (req, res) => {
   let client;
   let resolvedRecipientIds = null;
   try {
+<<<<<<< HEAD
+    const precheck = await resolveExternalRecipients(pool, rawTargets);
+    if (precheck.missingTargets.length > 0) {
+      await syncIdpDirectoryForTargets(pool, precheck.missingTargets);
+    }
+
+    client = await pool.connect();
+    await client.query("BEGIN");
+
+    const { matchedUsers, missingTargets } = await resolveExternalRecipients(client, rawTargets);
+=======
     client = await pool.connect();
     await client.query("BEGIN");
 
@@ -248,6 +366,7 @@ integracion.post("/notificaciones", async (req, res) => {
       }
     }
 
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     if (missingTargets.length > 0) {
       await client.query("ROLLBACK");
       return res.status(422).json({
@@ -259,8 +378,13 @@ integracion.post("/notificaciones", async (req, res) => {
     const recipientIds = [...matchedUsers.keys()];
     resolvedRecipientIds = recipientIds;
 
+<<<<<<< HEAD
+    if (claveIdempotencia) {
+      const existingCheck = await inspectIdempotentNotification(client, claveIdempotencia, {
+=======
     if (clave_idempotencia) {
       const existingCheck = await inspectIdempotentNotification(client, clave_idempotencia, {
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
         origen,
         asunto,
         cuerpo,
@@ -297,7 +421,11 @@ integracion.post("/notificaciones", async (req, res) => {
          (id_remitente_usuario, origen_sistema_externo, asunto, cuerpo, es_notificacion_externa, clave_idempotencia)
        VALUES (NULL, $1, $2, $3, TRUE, $4)
        RETURNING id_mensaje::text AS id_mensaje, fecha_envio`,
+<<<<<<< HEAD
+      [origen, asunto, cuerpo, claveIdempotencia ?? null],
+=======
       [origen, asunto, cuerpo, clave_idempotencia ?? null],
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     );
     const message = messageResult.rows[0];
 
@@ -347,10 +475,17 @@ integracion.post("/notificaciones", async (req, res) => {
     });
   } catch (error) {
     if (client) await client.query("ROLLBACK").catch(() => {});
+<<<<<<< HEAD
+    if (error.code === "23505" && claveIdempotencia) {
+      try {
+        const concurrentCheck = resolvedRecipientIds
+          ? await inspectIdempotentNotification(pool, claveIdempotencia, {
+=======
     if (error.code === "23505" && clave_idempotencia) {
       try {
         const concurrentCheck = resolvedRecipientIds
           ? await inspectIdempotentNotification(pool, clave_idempotencia, {
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
               origen,
               asunto,
               cuerpo,
@@ -379,4 +514,67 @@ integracion.post("/notificaciones", async (req, res) => {
   } finally {
     client?.release();
   }
+<<<<<<< HEAD
+}
+
+integracion.post("/notificaciones", async (req, res) => {
+  if (!req.is("application/json")) {
+    return res.status(415).json({ message: "Envía la notificación externa en formato application/json." });
+  }
+
+  const parsed = notificationSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(422).json({
+      message: "Revisa los campos: origen, asunto, cuerpo y destinatario(s).",
+      issues: parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
+    });
+  }
+
+  const { origen, asunto, cuerpo, destinatario, destinatarios, clave_idempotencia } = parsed.data;
+  const rawTargets = [...new Set([
+    ...(destinatario ? [destinatario] : []),
+    ...(destinatarios ?? []),
+  ])];
+
+  return deliverExternalNotification({
+    req,
+    res,
+    origen,
+    asunto,
+    cuerpo,
+    rawTargets,
+    claveIdempotencia: clave_idempotencia,
+  });
+});
+
+integracion.post("/correo-institucional", async (req, res) => {
+  if (!req.is("application/json")) {
+    return res.status(415).json({ message: "Envía el correo institucional en formato application/json." });
+  }
+
+  const parsed = institutionalMailSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(422).json({
+      message: "Revisa los campos requeridos: para, asunto y texto o html.",
+      issues: parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
+    });
+  }
+
+  const { para, asunto, html, texto, origen, clave_idempotencia } = parsed.data;
+  const cuerpo = (texto.trim() || htmlToReadableText(html)).slice(0, 10000);
+  if (!cuerpo) {
+    return res.status(422).json({ message: "El contenido de texto o html del correo no puede estar vacío." });
+  }
+
+  return deliverExternalNotification({
+    req,
+    res,
+    origen,
+    asunto,
+    cuerpo,
+    rawTargets: [para],
+    claveIdempotencia: clave_idempotencia,
+  });
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
 });
