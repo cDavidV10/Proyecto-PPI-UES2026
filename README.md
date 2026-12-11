@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Mensajería Interna UES — Grupo 07
 
 Sistema web de mensajería institucional desarrollado para el Proyecto Integrador (PPI 2026). Permite a los usuarios enviar y recibir mensajes, administrar contactos y grupos, consultar notificaciones y utilizar el chat en tiempo real. Incluye autenticación institucional con Campus, persistencia en PostgreSQL, sesiones compartidas mediante Redis y despliegue de varios nodos detrás de Nginx.
@@ -357,26 +356,11 @@ No se pudo completar la suite de integración en este entorno porque la instalac
 
 **Grupo 07 — Proyecto Integrador PPI 2026**
 =======
-# Tarea Grupal PPI - 2026
 
----
+### Análisis antivirus de adjuntos
 
-## Descripción General
+Los adjuntos se analizan con ClamAV antes de guardarse y enviarse. En Docker Compose, el servicio `clamav` vive dentro de la red interna y no publica el puerto 3310 al host. Si ClamAV detecta malware o no está disponible, el mensaje no se envía.
 
----
+Levanta el sistema con `docker compose up -d --build`. ClamAV actualiza sus firmas con FreshClam. El escáner necesita memoria adicional; consulta los [requisitos oficiales para ClamAV en Docker](https://docs.clamav.net/manual/Installing/Docker.html#memory-ram-requirements).
 
-### Descripción del Proyecto
-
----
-
-### Tecnologías Utilizadas
-
----
-
-#### Desarolladores
-
-- Br. Carlos Gabriel Barrera Aguilar -> BA23004
-- Br. Genesis Nicoll Cañas Escobar -> CE24001
-- Br. Tito Betuel Portillo Acosta -> PA240015
-- Br. Carlos David Vasquez Rivas -> VR24001
->>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
+Para ejecutar Node fuera de Docker, configura `CLAMAV_HOST` y `CLAMAV_PORT` para apuntar a una instancia ClamAV accesible. En `NODE_ENV=test`, el análisis se omite para que las pruebas de integración que no inician ClamAV sigan funcionando.

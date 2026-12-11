@@ -17,6 +17,13 @@ export const appConfig = {
   attachmentsDirectory: process.env.ATTACHMENTS_DIRECTORY?.trim() || "storage/attachments",
 };
 
+export const clamavConfig = {
+  enabled: process.env.NODE_ENV !== "test",
+  host: process.env.CLAMAV_HOST?.trim() || "127.0.0.1",
+  port: Number(process.env.CLAMAV_PORT ?? 3310),
+  timeoutMs: Number(process.env.CLAMAV_TIMEOUT_MS ?? 60000),
+};
+
 export const databaseConfig = {
   host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT ?? 5432),
