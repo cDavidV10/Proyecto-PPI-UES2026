@@ -289,14 +289,11 @@ auth.post("/login", limitLoginAttempts, async (req, res) => {
     if (error instanceof SessionStoreUnavailableError) {
       return res.status(503).json({ codigo: "SESIONES_NO_DISPONIBLES", message: error.message });
     }
-    if (typeof error.message === "string" && (
-      error.message.startsWith("JIT:")
-      || error.message.startsWith("Identidad Campus sin vincular")
-      || error.message === "Cuenta local inactiva"
-    )) {
+    if (typeof error.message === "string" && (error.message.startsWith("JIT:") || error.message === "Cuenta local inactiva")) {
+      console.warn("Login Campus rechazado:", error.message);
       return res.status(403).json({ codigo: "VINCULACION_REQUERIDA", message: "Tu identidad de Campus requiere vinculación o revisión administrativa en Mensajería." });
     }
-    console.error("Fallo de autenticación:", error.code ?? error.name ?? "Error");
+    console.error("Fallo de autenticación:", error.code ?? error.name ?? "Error", "|", error.message, error.constraint ? `| constraint=${error.constraint}` : "", error.detail ? `| detail=${error.detail}` : "");
     return res.status(503).json({ message: "El servicio de acceso no está disponible. Intenta de nuevo." });
   }
 });

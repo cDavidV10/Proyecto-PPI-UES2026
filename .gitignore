@@ -21,6 +21,4 @@ pnpm-debug.log*
 Thumbs.db
 .vscode/
 
-# Local Campus package: contains credentials and private identity mappings.
-/api/
-/secrets/campus/client_secret
+secrets/campus/client_secret

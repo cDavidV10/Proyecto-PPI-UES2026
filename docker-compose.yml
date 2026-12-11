@@ -13,8 +13,6 @@ x-app-node: &app_node
   depends_on:
     redis:
       condition: service_healthy
-    antivirus:
-      condition: service_healthy
   healthcheck:
     test:
       - CMD
@@ -91,9 +89,6 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       AV_API_URL: http://antivirus:3310/api/v1/scan
       ATTACHMENTS_DIRECTORY: /app/storage/attachments
-      CLAMAV_HOST: clamav
-      CLAMAV_PORT: "3310"
-      CLAMAV_TIMEOUT_MS: "60000"
     networks:
       mensajeria_net:
         ipv4_address: 172.28.0.11
@@ -114,9 +109,6 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       AV_API_URL: http://antivirus:3310/api/v1/scan
       ATTACHMENTS_DIRECTORY: /app/storage/attachments
-      CLAMAV_HOST: clamav
-      CLAMAV_PORT: "3310"
-      CLAMAV_TIMEOUT_MS: "60000"
     networks:
       mensajeria_net:
         ipv4_address: 172.28.0.12
@@ -137,9 +129,6 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       AV_API_URL: http://antivirus:3310/api/v1/scan
       ATTACHMENTS_DIRECTORY: /app/storage/attachments
-      CLAMAV_HOST: clamav
-      CLAMAV_PORT: "3310"
-      CLAMAV_TIMEOUT_MS: "60000"
     networks:
       mensajeria_net:
         ipv4_address: 172.28.0.13

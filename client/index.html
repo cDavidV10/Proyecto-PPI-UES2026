@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f7f8fa" />
     <title>Iniciar sesión · Mensajería UES</title>
-    <link rel="icon" type="image/png" sizes="256x256" href="/resource/logo-ues.png?v=1" />
-    <link rel="shortcut icon" href="/resource/favicon.ico?v=1" />
-    <link rel="apple-touch-icon" href="/resource/pwa-192.png?v=1" />
+    <link rel="icon" type="image/png" sizes="256x256" href="/logo-ues.png?v=1" />
+    <link rel="shortcut icon" href="/favicon.ico?v=1" />
+    <link rel="apple-touch-icon" href="/pwa-192.png?v=1" />
     <link rel="manifest" href="/manifest.webmanifest?v=1" />
     <link rel="stylesheet" href="/tailwind.css" />
-    <script src="/js/pwa.js" defer></script>
-    <script src="/js/login.js" defer></script>
+    <script src="/pwa.js" defer></script>
+    <script src="/login.js" defer></script>
   </head>
   <body class="min-h-screen bg-[#f7f8fa] font-sans text-[#252932] antialiased">
     <div class="flex min-h-screen flex-col">
@@ -82,26 +82,62 @@
               </div>
               <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#870000]">Acceso institucional</p>
               <h2 id="login-title" class="mt-2 text-2xl font-bold tracking-[-0.03em] text-[#252932]">Iniciar sesión</h2>
-              <p class="mt-2 text-sm leading-6 text-[#697386]">Ingresa con tu cuenta universitaria. Tus credenciales se verifican de forma segura con Campus.</p>
+              <p class="mt-2 text-sm leading-6 text-[#697386]">Ingresa con tu cuenta de la comunidad universitaria. Tus credenciales se validan de forma segura con Campus.</p>
             </div>
-            <form id="login-form" class="space-y-5"><div class="space-y-5">
-  <div>
-    <label for="email" class="mb-2 block text-sm font-semibold text-[#343b48]">Correo institucional</label>
-    <input id="email" name="email" type="email" autocomplete="username" placeholder="nombre@ues.edu.sv" required class="h-12 w-full rounded-lg border border-[#d6dbe3] bg-white px-3.5 text-sm text-[#252932] outline-none transition placeholder:text-[#9aa2af] hover:border-[#aeb6c2] focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10" />
-  </div>
-  <div>
-    <label for="password" class="mb-2 block text-sm font-semibold text-[#343b48]">Contrase&ntilde;a</label>
-    <div class="relative">
-      <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Ingresa tu contrase&ntilde;a" required class="h-12 w-full rounded-lg border border-[#d6dbe3] bg-white px-3.5 pr-16 text-sm text-[#252932] outline-none transition placeholder:text-[#9aa2af] hover:border-[#aeb6c2] focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10" />
-      <button id="toggle-password" type="button" aria-label="Mostrar contrase&ntilde;a" aria-pressed="false" class="absolute inset-y-0 right-0 rounded-r-lg px-3.5 text-xs font-semibold text-[#697386] transition hover:text-[#870000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#870000]">Mostrar</button>
-    </div>
-  </div>
-  <p id="login-message" role="alert" aria-live="assertive" class="hidden rounded-lg border border-[#f3caca] bg-[#fff5f5] px-3.5 py-3 text-sm text-[#870000]"></p>
-  <button id="login-submit" type="submit" class="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#870000] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#700000] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#870000]/20 active:translate-y-px disabled:cursor-wait disabled:opacity-70">
-    <span id="login-submit-label">Verificar con Campus</span>
-    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4"><path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
-  </button>
-</div></form>
+
+            <form id="login-form" class="space-y-5">
+              <div>
+                <label for="email" class="mb-2 block text-sm font-semibold text-[#343b48]">Correo institucional</label>
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  autocomplete="username"
+                  placeholder="nombre@ues.edu.sv"
+                  required
+                  class="h-12 w-full rounded-lg border border-[#d6dbe3] bg-white px-3.5 text-sm text-[#252932] outline-none transition placeholder:text-[#9aa2af] hover:border-[#aeb6c2] focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10"
+                />
+              </div>
+
+              <div>
+                <div class="mb-2 flex items-center justify-between">
+                  <label for="password" class="block text-sm font-semibold text-[#343b48]">Contraseña</label>
+                </div>
+                <div class="relative">
+                  <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    autocomplete="current-password"
+                    placeholder="Ingresa tu contraseña"
+                    required
+                    class="h-12 w-full rounded-lg border border-[#d6dbe3] bg-white px-3.5 pr-16 text-sm text-[#252932] outline-none transition placeholder:text-[#9aa2af] hover:border-[#aeb6c2] focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10"
+                  />
+                  <button
+                    id="toggle-password"
+                    type="button"
+                    aria-label="Mostrar contraseña"
+                    aria-pressed="false"
+                    class="absolute inset-y-0 right-0 rounded-r-lg px-3.5 text-xs font-semibold text-[#697386] transition hover:text-[#870000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#870000]"
+                  >
+                    Mostrar
+                  </button>
+                </div>
+              </div>
+
+              <p id="login-message" role="status" aria-live="polite" class="hidden rounded-lg border border-[#f3caca] bg-[#fff5f5] px-3.5 py-3 text-sm text-[#870000]"></p>
+
+              <button
+                id="login-submit"
+                type="submit"
+                class="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#870000] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#700000] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#870000]/20 active:translate-y-px disabled:cursor-wait disabled:opacity-70"
+              >
+                <span id="login-submit-label">Iniciar sesión</span>
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4">
+                  <path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+            </form>
 
             <div class="my-6 flex items-center gap-3">
               <span class="h-px flex-1 bg-[#e8ebef]"></span>
