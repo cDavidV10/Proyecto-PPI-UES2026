@@ -273,22 +273,6 @@ mensajes.post("/enviar", receiveMultipart, async (req, res) => {
     return res.status(422).json({ message: "Revisa destinatarios, asunto y contenido del mensaje." });
   }
 
-  for (const file of attachments) {
-    try {
-      const scan = await scanAttachment(file.data);
-      if (scan.infected) {
-        return res.status(422).json({
-          message: `El archivo “${file.nombreOriginal}” se detectó como potencialmente malicioso y no se envió el mensaje.`,
-        });
-      }
-    } catch (error) {
-      console.error("No se pudo analizar un adjunto con ClamAV:", error.code ?? error.name ?? "Error");
-      return res.status(503).json({
-        message: "El servicio de análisis antivirus no está disponible. No se envió el mensaje; intenta de nuevo.",
-      });
-    }
-  }
-
   const { to, cc, toGroups, ccGroups, subject, body } = parsed.data;
   const uniqueTo = [...new Set(to)];
   const uniqueCc = [...new Set(cc)];

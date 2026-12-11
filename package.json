@@ -14,6 +14,7 @@
     "db:migrate-passwords": "node --env-file-if-exists=.env ./db/migrate-passwords.js",
     "db:seed": "node --env-file-if-exists=.env ./db/seed.js",
     "db:setup-app-user": "node --env-file-if-exists=.env ./db/setup-app-user.js",
+    "db:reconstruir": "node --env-file-if-exists=.env ./db/reconstruir-bd.js",
     "test": "node --test --test-concurrency=1 ./tests/*.test.js",
     "test:pnf": "node ./tests/run-pnf.mjs",
     "campus:migrar": "node --env-file-if-exists=.env ./db/campus-migrar.js",

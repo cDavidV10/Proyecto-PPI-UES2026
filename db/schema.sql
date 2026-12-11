@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS public.usuarios (
 
 ALTER TABLE public.usuarios
   ADD COLUMN IF NOT EXISTS idp_id UUID UNIQUE;
+
 CREATE TABLE IF NOT EXISTS public.buzones (
   id_buzon BIGSERIAL PRIMARY KEY,
   id_usuario BIGINT NOT NULL REFERENCES public.usuarios(id_usuario) ON DELETE CASCADE,

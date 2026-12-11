@@ -6,8 +6,8 @@ Sistema web de mensajería institucional desarrollado para el Proyecto Integrado
 
 ## 1. Funcionalidades principales
 
-- Inicio de sesion con credenciales verificadas por la API HTTPS de Campus; Mensajeria no las almacena.
-- Vinculacion explicita por issuer + sub de cuentas previamente aprobadas; el aprovisionamiento automatico esta desactivado.
+- Inicio de sesión con validación de credenciales en Campus desde el backend de Mensajería.
+- Vinculación de identidad institucional mediante `issuer + sub` y aprovisionamiento JIT sujeto a las reglas de roles y cuentas activas.
 - Buzones de entrada y salida, envío y consulta de mensajes.
 - Contactos personales y grupos de contactos.
 - Chat y eventos en tiempo real mediante Socket.IO.
@@ -30,7 +30,7 @@ Sistema web de mensajería institucional desarrollado para el Proyecto Integrado
 | Validación | Zod |
 | Contraseñas locales | bcryptjs |
 | Contenedores | Docker y Docker Compose |
-| Identidad institucional | Campus OIDC (Authorization Code con PKCE) |
+| Identidad institucional | Campus (API de autenticación y flujo OIDC disponible) |
 
 ## 3. Organización del repositorio
 
@@ -256,8 +256,9 @@ La API también incluye `GET /api/v1/integracion/usuarios/buscar?q=<correo-o-ide
 
 La configuración principal está documentada en [docs/INTEGRACION-CAMPUS.md](docs/INTEGRACION-CAMPUS.md). En resumen:
 
-- AUTH_MODE=IDP valida las credenciales mediante la API HTTPS de Campus.
-- El formulario envia las credenciales al backend de Mensajeria, que las verifica con Campus y no las persiste.
+- `AUTH_MODE=IDP` utiliza el proveedor Campus para validar credenciales.
+- El formulario de Mensajería envía credenciales al backend; el backend se comunica con Campus mediante HTTPS.
+- Cuando está habilitado OIDC, se puede utilizar el flujo Authorization Code con PKCE.
 - La identidad institucional se relaciona por `issuer + sub`, no solamente por correo.
 - Los roles de Campus se traducen a roles locales; un rol de otra aplicación no concede privilegios de administrador de Mensajería.
 - Las cuentas inactivas o perfiles sin rol reconocido no deben obtener acceso.
@@ -337,6 +338,7 @@ No se pudo completar la suite de integración en este entorno porque la instalac
 | Inicio normal | `npm start` |
 | Pruebas | `npm test` |
 | Pruebas no funcionales Docker | `npm run test:pnf` (requiere `.env.pnf`) |
+| Reconstruir/reparar la BD para Campus + JIT (esquema, `identidades_campus`, catálogos y permisos; idempotente, sin usuarios de prueba) | `npm run db:reconstruir` |
 | Esquema Campus | `npm run campus:migrar` |
 | Vincular cuenta Campus existente | `npm run campus:vincular -- --correo <correo> --carnet <carnet> --sub <uuid>` |
 | Configurar usuario mínimo de BD | `npm run db:setup-app-user` |
@@ -354,11 +356,3 @@ No se pudo completar la suite de integración en este entorno porque la instalac
 ---
 
 **Grupo 07 — Proyecto Integrador PPI 2026**
-
-### Análisis antivirus de adjuntos
-
-Los adjuntos se analizan con ClamAV antes de guardarse y enviarse. En Docker Compose, el servicio `clamav` vive dentro de la red interna y no publica el puerto 3310 al host. Si ClamAV detecta malware o no está disponible, el mensaje no se envía.
-
-Levanta el sistema con `docker compose up -d --build`. ClamAV actualiza sus firmas con FreshClam. El escáner necesita memoria adicional; consulta los [requisitos oficiales para ClamAV en Docker](https://docs.clamav.net/manual/Installing/Docker.html#memory-ram-requirements).
-
-Para ejecutar Node fuera de Docker, configura `CLAMAV_HOST` y `CLAMAV_PORT` para apuntar a una instancia ClamAV accesible. En `NODE_ENV=test`, el análisis se omite para que las pruebas de integración que no inician ClamAV sigan funcionando.

@@ -201,7 +201,6 @@ app.use(static_(process.cwd() + "/client", {
       res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
     } else if (filePath.endsWith("\\sw.js") || filePath.endsWith("/sw.js")) {
       res.setHeader("Cache-Control", "no-cache");
-      res.setHeader("Service-Worker-Allowed", "/");
     }
   },
 }));
