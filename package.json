@@ -1,0 +1,38 @@
+{
+  "name": "proyecto-final",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "build:css": "tailwindcss -i ./client/input.css -o ./client/tailwind.css --minify",
+    "predev": "npm run build:css",
+    "dev": "node --env-file-if-exists=.env --watch ./server/index.js",
+    "prestart": "npm run build:css",
+    "start": "node --env-file-if-exists=.env ./server/index.js",
+    "start:docker": "node ./server/index.js",
+    "db:migrate-passwords": "node --env-file-if-exists=.env ./db/migrate-passwords.js",
+    "db:seed": "node --env-file-if-exists=.env ./db/seed.js",
+    "db:setup-app-user": "node --env-file-if-exists=.env ./db/setup-app-user.js",
+    "test": "node --test --test-concurrency=1 ./tests/*.test.js",
+    "test:pnf": "node ./tests/run-pnf.mjs",
+    "campus:migrar": "node --env-file-if-exists=.env ./db/campus-migrar.js",
+    "campus:vincular": "node --env-file-if-exists=.env ./db/campus-vincular.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@socket.io/redis-adapter": "^8.3.0",
+    "bcryptjs": "^3.0.3",
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "redis": "^6.4.0",
+    "socket.io": "^4.8.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}

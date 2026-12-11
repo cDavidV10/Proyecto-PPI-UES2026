@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f8fa" />
+    <title>Chat · Mensajería UES</title>
+    <link rel="icon" type="image/png" sizes="256x256" href="/logo-ues.png?v=1" />
+    <link rel="shortcut icon" href="/favicon.ico?v=1" />
+    <link rel="apple-touch-icon" href="/pwa-192.png?v=1" />
+    <link rel="manifest" href="/manifest.webmanifest?v=1" />
+    <link rel="stylesheet" href="/tailwind.css" />
+    <script src="/pwa.js" defer></script>
+    <script src="/socket.io/socket.io.js" defer></script>
+    <script src="/realtime.js" defer></script>
+    <script src="/chat.js" defer></script>
+  </head>
+  <body class="min-h-screen bg-[#f7f8fa] font-sans text-[#252932] antialiased">
+    <div class="flex min-h-screen flex-col">
+      <header class="sticky top-0 z-20 border-b border-[#e1e5eb] bg-white">
+        <div class="flex h-[68px] items-center gap-4 px-4 sm:px-6">
+          <a href="/bandeja" class="flex shrink-0 items-center gap-3" aria-label="Mensajería UES, bandeja de entrada">
+            <span class="grid size-10 place-items-center rounded-xl bg-[#343b48] text-white"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5"><path d="M4 5h16v12H9l-5 3V5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+            <span><span class="block text-[16px] font-bold leading-5 tracking-[-0.02em]">Mensajería UES</span><span class="hidden text-[11px] leading-4 text-[#697386] sm:block">Chat institucional</span></span>
+          </a>
+          <nav class="ml-5 hidden items-center gap-1 md:flex" aria-label="Navegación principal">
+            <a href="/bandeja" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[#697386] hover:bg-[#f7f8fa]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M4 13h4.5l1.5 2h4l1.5-2H20M12 4v7m0 0-3-3m3 3 3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Correo
+            </a>
+            <a href="/contactos" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[#697386] hover:bg-[#f7f8fa]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8" /><circle cx="10" cy="10.5" r="2.5" stroke="currentColor" stroke-width="1.8" /><path d="M6.5 16.5a4 4 0 0 1 7 0M16 9h2.5M16 13h2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+              Contactos
+            </a>
+            <a href="/grupos" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[#697386] hover:bg-[#f7f8fa]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Grupos
+            </a>
+            <a href="/chat" aria-current="page" class="inline-flex items-center gap-2 rounded-lg bg-[#fff0f0] px-3 py-2 text-sm font-semibold text-[#870000]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><path d="M4 5h16v12H9l-5 3V5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+              Chat
+            </a>
+            <a href="/perfil" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[#697386] hover:bg-[#f7f8fa]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" /><circle cx="12" cy="9.5" r="2.75" stroke="currentColor" stroke-width="1.8" /><path d="M7.5 18a5.2 5.2 0 0 1 9 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+              Mi perfil
+            </a>
+          </nav>
+          <div class="ml-auto flex items-center gap-3">
+            <div class="hidden text-right sm:block"><span id="user-name" class="block max-w-48 truncate text-xs font-semibold text-[#343b48]">Usuario</span><span id="user-role" class="text-[11px] text-[#778092]">Comunidad</span></div>
+            <span id="user-avatar" class="grid size-10 place-items-center rounded-full bg-[#e9ecf0] text-sm font-bold text-[#343b48]">U</span>
+            <button id="logout-button" type="button" class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#697386] hover:bg-[#fff0f0] hover:text-[#870000]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Cerrar sesión
+            </button>
+          </div>
+        </div>
+        <nav class="flex gap-1 overflow-x-auto border-t border-[#eef0f3] px-3 py-2 md:hidden" aria-label="Navegación móvil">
+          <a href="/bandeja" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M4 13h4.5l1.5 2h4l1.5-2H20M12 4v7m0 0-3-3m3 3 3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Correo
+          </a>
+          <a href="/contactos" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8" /><circle cx="10" cy="10.5" r="2.5" stroke="currentColor" stroke-width="1.8" /><path d="M6.5 16.5a4 4 0 0 1 7 0M16 9h2.5M16 13h2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+            Contactos
+          </a>
+          <a href="/grupos" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Grupos
+          </a>
+          <a href="/chat" aria-current="page" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#fff0f0] px-3 py-2 text-xs font-semibold text-[#870000]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><path d="M4 5h16v12H9l-5 3V5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+            Chat
+          </a>
+          <a href="/perfil" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs text-[#697386]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-3.5 shrink-0"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" /><circle cx="12" cy="9.5" r="2.75" stroke="currentColor" stroke-width="1.8" /><path d="M7.5 18a5.2 5.2 0 0 1 9 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+            Mi perfil
+          </a>
+        </nav>
+      </header>
+
+      <main class="flex flex-1 flex-col px-3 py-4 sm:px-5 sm:py-6">
+        <div class="mx-auto flex w-full max-w-[1440px] flex-1 flex-col">
+          <div class="mb-4 flex flex-wrap items-end justify-between gap-3 px-1">
+            <div><h1 class="text-2xl font-bold tracking-tight text-[#252932]">Chat</h1><p class="mt-1 text-sm text-[#697386]">Conversaciones directas y con tus grupos.</p></div>
+            <div class="flex flex-wrap items-center gap-2"><span id="chat-connection-status" role="status" class="inline-flex items-center gap-1.5 px-2 text-[10px] text-[#778092]"><span id="chat-connection-dot" class="size-1.5 rounded-full bg-[#d5a900]"></span><span id="chat-connection-label">Conectando</span></span><a href="/contactos" class="rounded-lg border border-[#dfe3e9] bg-white px-3 py-2 text-xs font-semibold text-[#343b48] hover:bg-[#f7f8fa]">Nuevo chat</a><a href="/grupos" class="rounded-lg border border-[#dfe3e9] bg-white px-3 py-2 text-xs font-semibold text-[#343b48] hover:bg-[#f7f8fa]">Ver grupos</a></div>
+          </div>
+
+          <section class="grid min-h-[min(76vh,760px)] flex-1 overflow-hidden rounded-2xl border border-[#dfe3e9] bg-white shadow-sm lg:grid-cols-[320px_minmax(0,1fr)]">
+            <aside id="chat-sidebar" class="flex min-h-[72vh] flex-col border-b border-[#e1e5eb] lg:min-h-0 lg:border-b-0 lg:border-r">
+              <div class="border-b border-[#e1e5eb] p-4">
+                <div class="flex items-center justify-between gap-2"><h2 class="text-sm font-bold text-[#343b48]">Conversaciones</h2><button id="refresh-chats" type="button" class="rounded-md px-2 py-1 text-xs font-semibold text-[#870000] hover:bg-[#fff0f0]">Actualizar</button></div>
+                <label class="mt-3 block"><span class="sr-only">Filtrar conversaciones</span><input id="chat-search" type="search" placeholder="Buscar conversación" class="h-10 w-full rounded-xl border border-[#dfe3e9] px-3 text-sm outline-none placeholder:text-[#87909e] focus:border-[#870000] focus:ring-4 focus:ring-[#870000]/10" /></label>
+                <p id="chat-list-status" role="status" class="mt-2 min-h-4 text-[11px] text-[#778092]"></p>
+              </div>
+              <div id="conversation-list" class="min-h-0 flex-1 overflow-y-auto p-2"></div>
+              <div id="conversation-empty" class="hidden px-5 py-10 text-center"><p class="text-sm font-semibold text-[#343b48]">Aún no tienes chats</p><p class="mt-1 text-xs leading-5 text-[#697386]">Inicia una conversación desde tus contactos o desde un grupo.</p><a href="/contactos" class="mt-4 inline-block text-xs font-semibold text-[#870000] hover:underline">Ir a contactos</a></div>
+            </aside>
+
+            <section id="chat-placeholder" class="hidden min-w-0 items-center justify-center p-8 text-center lg:flex">
+              <div><span class="mx-auto grid size-14 place-items-center rounded-full bg-[#fff0f0] text-[#870000]"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-7"><path d="M4 5h16v12H9l-5 3V5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><h2 class="mt-4 text-lg font-bold text-[#343b48]">Tus mensajes, en una conversación</h2><p class="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#697386]">Elige un chat o empieza uno desde un contacto o grupo para seguir la conversación aquí.</p></div>
+            </section>
+
+            <section id="chat-panel" class="hidden min-h-[72vh] min-w-0 flex-col lg:min-h-0" aria-label="Conversación">
+              <header class="flex items-center gap-3 border-b border-[#e1e5eb] px-4 py-3 sm:px-6">
+                <button id="back-to-chat-list" type="button" class="grid size-9 shrink-0 place-items-center rounded-lg text-lg text-[#697386] hover:bg-[#f1f3f6] lg:hidden" aria-label="Volver a conversaciones">‹</button>
+                <span id="conversation-avatar" class="grid size-10 shrink-0 place-items-center rounded-full bg-[#fff0f0] text-xs font-bold text-[#870000]">C</span>
+                <div class="min-w-0 flex-1"><h2 id="conversation-title" class="truncate text-sm font-bold text-[#252932]"></h2><p id="conversation-subtitle" class="mt-0.5 truncate text-[11px] text-[#778092]"></p></div>
+                <span id="conversation-kind" class="rounded-full bg-[#f1f3f6] px-2.5 py-1 text-[10px] font-semibold text-[#596273]"></span>
+              </header>
+              <div id="chat-history" class="flex min-h-0 flex-1 flex-col overflow-y-auto bg-[#fbfcfd] px-4 py-5 sm:px-6">
+                <button id="load-older-messages" type="button" class="mx-auto mb-4 hidden rounded-lg px-3 py-2 text-xs font-semibold text-[#870000] hover:bg-[#fff0f0]">Cargar mensajes anteriores</button>
+                <div id="chat-messages" class="mt-auto space-y-3"></div>
+                <div id="chat-history-empty" class="my-auto hidden py-12 text-center"><p class="text-sm font-semibold text-[#343b48]">Esta conversación está lista</p><p class="mt-1 text-xs text-[#697386]">Envía un mensaje para comenzar.</p></div>
+              </div>
+              <form id="chat-form" class="border-t border-[#e1e5eb] bg-white p-3 sm:p-4">
+                <label for="chat-input" class="sr-only">Escribe un mensaje</label>
+                <div class="flex items-end gap-2 rounded-2xl border border-[#dfe3e9] bg-white p-2 focus-within:border-[#870000] focus-within:ring-4 focus-within:ring-[#870000]/10">
+                  <textarea id="chat-input" rows="1" maxlength="10000" placeholder="Escribe un mensaje…" class="max-h-36 min-h-10 flex-1 resize-y border-0 bg-transparent px-2 py-2 text-sm leading-5 outline-none placeholder:text-[#87909e]"></textarea>
+                  <button id="send-chat-message" type="submit" class="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-[#870000] px-4 text-xs font-semibold text-white transition hover:bg-[#700000] disabled:cursor-wait disabled:opacity-60"><span>Enviar</span><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4"><path d="M3 10h13m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                </div>
+                <p id="chat-error" role="alert" class="mt-2 hidden text-xs text-[#a40000]"></p>
+                <p class="mt-2 text-[10px] text-[#87909e]">Enter para enviar · Shift + Enter para escribir otra línea</p>
+              </form>
+            </section>
+          </section>
+        </div>
+      </main>
+      <div id="chat-toast" role="status" aria-live="polite" class="fixed bottom-5 left-1/2 z-30 hidden -translate-x-1/2 rounded-xl bg-[#343b48] px-4 py-3 text-sm font-medium text-white shadow-lg"></div>
+    </div>
+  </body>
+</html>

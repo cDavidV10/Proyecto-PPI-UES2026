@@ -1,0 +1,23 @@
+# Sobrescribe únicamente autenticación para pruebas PNF.
+# Se usa junto con docker-compose.yml y .env.pnf.
+services:
+  app1:
+    environment:
+      AUTH_MODE: LOCAL
+      OIDC_ISSUER: ""
+      IDP_ISSUER: ""
+      IDP_BASE_URL: ""
+
+  app2:
+    environment:
+      AUTH_MODE: LOCAL
+      OIDC_ISSUER: ""
+      IDP_ISSUER: ""
+      IDP_BASE_URL: ""
+
+  app3:
+    environment:
+      AUTH_MODE: LOCAL
+      OIDC_ISSUER: ""
+      IDP_ISSUER: ""
+      IDP_BASE_URL: ""
