@@ -258,6 +258,13 @@ auth.get("/callback", async (req,res) => {
 });
 
 auth.post("/login", limitLoginAttempts, async (req, res) => {
+  if (oidcEnabled()) {
+    return res.status(403).json({
+      codigo: "OIDC_REQUERIDO",
+      message: "El acceso institucional requiere el boton Iniciar sesion con Campus.",
+    });
+  }
+
   if (!req.is("application/json")) {
     return res.status(415).json({ message: "Envía los datos de acceso en formato JSON." });
   }

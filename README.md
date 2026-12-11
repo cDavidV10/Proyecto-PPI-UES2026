@@ -6,8 +6,8 @@ Sistema web de mensajería institucional desarrollado para el Proyecto Integrado
 
 ## 1. Funcionalidades principales
 
-- Inicio de sesión con validación de credenciales en Campus desde el backend de Mensajería.
-- Vinculación de identidad institucional mediante `issuer + sub` y aprovisionamiento JIT sujeto a las reglas de roles y cuentas activas.
+- Inicio de sesion mediante OIDC, con las credenciales introducidas directamente en Campus.
+- Vinculacion explicita por issuer + sub de cuentas previamente aprobadas; el aprovisionamiento automatico esta desactivado.
 - Buzones de entrada y salida, envío y consulta de mensajes.
 - Contactos personales y grupos de contactos.
 - Chat y eventos en tiempo real mediante Socket.IO.
@@ -30,7 +30,7 @@ Sistema web de mensajería institucional desarrollado para el Proyecto Integrado
 | Validación | Zod |
 | Contraseñas locales | bcryptjs |
 | Contenedores | Docker y Docker Compose |
-| Identidad institucional | Campus (API de autenticación y flujo OIDC disponible) |
+| Identidad institucional | Campus OIDC (Authorization Code con PKCE) |
 
 ## 3. Organización del repositorio
 
@@ -256,9 +256,8 @@ La API también incluye `GET /api/v1/integracion/usuarios/buscar?q=<correo-o-ide
 
 La configuración principal está documentada en [docs/INTEGRACION-CAMPUS.md](docs/INTEGRACION-CAMPUS.md). En resumen:
 
-- `AUTH_MODE=IDP` utiliza el proveedor Campus para validar credenciales.
-- El formulario de Mensajería envía credenciales al backend; el backend se comunica con Campus mediante HTTPS.
-- Cuando está habilitado OIDC, se puede utilizar el flujo Authorization Code con PKCE.
+- El acceso institucional usa OIDC Authorization Code con PKCE y redirige al portal Campus.
+- La contrasena se introduce en Campus; Mensajeria recibe el callback firmado y crea la sesion local.
 - La identidad institucional se relaciona por `issuer + sub`, no solamente por correo.
 - Los roles de Campus se traducen a roles locales; un rol de otra aplicación no concede privilegios de administrador de Mensajería.
 - Las cuentas inactivas o perfiles sin rol reconocido no deben obtener acceso.
@@ -355,7 +354,6 @@ No se pudo completar la suite de integración en este entorno porque la instalac
 ---
 
 **Grupo 07 — Proyecto Integrador PPI 2026**
-=======
 
 ### Análisis antivirus de adjuntos
 
