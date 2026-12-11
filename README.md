@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Mensajería Interna UES — Grupo 07
 
 Sistema web de mensajería institucional desarrollado para el Proyecto Integrador (PPI 2026). Permite a los usuarios enviar y recibir mensajes, administrar contactos y grupos, consultar notificaciones y utilizar el chat en tiempo real. Incluye autenticación institucional con Campus, persistencia en PostgreSQL, sesiones compartidas mediante Redis y despliegue de varios nodos detrás de Nginx.
@@ -355,3 +356,27 @@ No se pudo completar la suite de integración en este entorno porque la instalac
 ---
 
 **Grupo 07 — Proyecto Integrador PPI 2026**
+=======
+# Tarea Grupal PPI - 2026
+
+---
+
+## Descripción General
+
+---
+
+### Descripción del Proyecto
+
+---
+
+### Tecnologías Utilizadas
+
+---
+
+#### Desarolladores
+
+- Br. Carlos Gabriel Barrera Aguilar -> BA23004
+- Br. Genesis Nicoll Cañas Escobar -> CE24001
+- Br. Tito Betuel Portillo Acosta -> PA240015
+- Br. Carlos David Vasquez Rivas -> VR24001
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896

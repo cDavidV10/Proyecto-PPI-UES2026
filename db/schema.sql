@@ -20,7 +20,10 @@ BEGIN;
 CREATE TABLE IF NOT EXISTS public.usuarios (
   id_usuario BIGSERIAL PRIMARY KEY,
   identificador_externo VARCHAR(150) NOT NULL UNIQUE,
+<<<<<<< HEAD
   idp_id UUID UNIQUE,
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
   nombre_completo VARCHAR(200) NOT NULL,
   correo_institucional VARCHAR(180) NOT NULL UNIQUE,
   rol VARCHAR(30) NOT NULL
@@ -29,9 +32,12 @@ CREATE TABLE IF NOT EXISTS public.usuarios (
   activo BOOLEAN NOT NULL DEFAULT TRUE
 );
 
+<<<<<<< HEAD
 ALTER TABLE public.usuarios
   ADD COLUMN IF NOT EXISTS idp_id UUID UNIQUE;
 
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
 CREATE TABLE IF NOT EXISTS public.buzones (
   id_buzon BIGSERIAL PRIMARY KEY,
   id_usuario BIGINT NOT NULL REFERENCES public.usuarios(id_usuario) ON DELETE CASCADE,

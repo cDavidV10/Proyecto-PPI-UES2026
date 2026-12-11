@@ -6,7 +6,10 @@ import { createAdapter } from "@socket.io/redis-adapter";
 import { Server } from "socket.io";
 import { PORT, appConfig } from "./config.js";
 import { createNotificationClient, pool } from "./database.js";
+<<<<<<< HEAD
 import { startIdpDirectorySyncScheduler } from "./idp.js";
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
 import { claimChatRelay, closeRedis, initRedis } from "./redis.js";
 import { readSessionInfo } from "./session.js";
 import { admin } from "../routes/admin.js";
@@ -85,7 +88,10 @@ io.on("connection", (socket) => {
 
 let chatNotificationListener;
 let chatListenerRetry;
+<<<<<<< HEAD
 let idpSyncScheduler;
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
 
 function setChatRelayReady(ready) {
   if (chatRelayReady === ready) return;
@@ -214,7 +220,10 @@ async function startServer() {
   }
 
   connectChatNotificationListener();
+<<<<<<< HEAD
   idpSyncScheduler = startIdpDirectorySyncScheduler(pool);
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
 
   httpServer.listen(PORT, "0.0.0.0", () => {
     console.log(`Server (${appConfig.nodeName}) running on 0.0.0.0:${PORT}`);
@@ -226,7 +235,10 @@ async function shutdown(signal) {
   shuttingDown = true;
   console.log(`Recibida señal ${signal}, cerrando nodo ${appConfig.nodeName}...`);
   if (chatListenerRetry) clearTimeout(chatListenerRetry);
+<<<<<<< HEAD
   idpSyncScheduler?.stop();
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
 
   await Promise.allSettled([
     chatNotificationListener?.end(),

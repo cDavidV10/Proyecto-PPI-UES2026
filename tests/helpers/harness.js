@@ -304,6 +304,7 @@ export async function startTestCluster(options = {}) {
           AV_API_TOKEN: "",
           AV_TIMEOUT_MS: "2000",
           AV_MAX_REINTENTOS: "2",
+<<<<<<< HEAD
           AUTH_MODE: "LOCAL",
           IDP_BASE_URL: "",
           IDP_API_KEY: "",
@@ -314,6 +315,8 @@ export async function startTestCluster(options = {}) {
           IDP_TIMEOUT_MS: "1500",
           IDP_DIRECTORY_SYNC: "false",
           IDP_SYNC_INTERVAL_MS: "300000",
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
           ATTACHMENTS_DIR: tempAttachmentsDir,
           ...extraEnv,
         },
