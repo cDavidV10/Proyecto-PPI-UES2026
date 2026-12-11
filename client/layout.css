@@ -1,0 +1,17 @@
+/* Keep navigation within the viewport, independently of page content. */
+.app-shell { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+.app-shell > header { flex: 0 0 auto; }
+.app-workspace { min-height: 0; min-width: 0; overflow: hidden; }
+.app-content { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.app-sidebar { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.app-sidebar > * { flex-shrink: 0; }
+.app-sidebar > nav { margin-bottom: 1rem; }
+.app-content section { min-width: 0; }
+/* Keep the account area visible on normal laptop screens. */
+@media (min-width: 768px) and (max-height: 760px) {
+  .app-sidebar { padding-top: 12px; padding-bottom: 12px; }
+  .app-sidebar > nav { margin-top: 8px; margin-bottom: 8px; }
+  .app-sidebar > nav > a { height: 36px; }
+  .app-sidebar > div:last-child { padding-top: 8px; }
+  .app-sidebar > div:last-child > a { margin-top: 4px; }
+}

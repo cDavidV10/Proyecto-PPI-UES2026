@@ -2,6 +2,10 @@ import { Router } from "express";
 import { z } from "zod";
 import { checkAntivirusHealth, getPublicAntivirusInfo } from "../server/antivirus.js";
 import { checkDatabaseConnection, pool } from "../server/database.js";
+<<<<<<< HEAD
+import { checkIdpHealth, getIdpPublicInfo, IdpUnavailableError, syncIdpDirectoryAll } from "../server/idp.js";
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
 import { checkRedisConnection } from "../server/redis.js";
 import { requireApiAuth } from "../server/session.js";
 
@@ -508,19 +512,35 @@ admin.get("/reportes", async (req, res) => {
 
 admin.get("/config", async (_req, res) => {
   try {
+<<<<<<< HEAD
+    const [postgresOk, redisStatus, antivirusStatus, idpStatus] = await Promise.all([
+      checkDatabaseConnection().catch(() => false),
+      checkRedisConnection().catch(() => false),
+      checkAntivirusHealth().catch(() => "down"),
+      checkIdpHealth().catch(() => "down"),
+=======
     const [postgresOk, redisStatus, antivirusStatus] = await Promise.all([
       checkDatabaseConnection().catch(() => false),
       checkRedisConnection().catch(() => false),
       checkAntivirusHealth().catch(() => "down"),
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     ]);
 
     return res.status(200).json({
       entorno: process.env.APP_ENTORNO?.trim() || "DESARROLLO",
       antivirus: getPublicAntivirusInfo(),
+<<<<<<< HEAD
+      idp: getIdpPublicInfo(),
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
       servicios: {
         postgres: postgresOk ? "up" : "down",
         redis: redisStatus === "disabled" ? "disabled" : redisStatus ? "up" : "down",
         antivirus: antivirusStatus,
+<<<<<<< HEAD
+        idp: idpStatus,
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
       },
     });
   } catch {
@@ -535,6 +555,44 @@ admin.all("/config", (_req, res) =>
   }),
 );
 
+<<<<<<< HEAD
+const idpSyncSchema = z.object({
+  estado: z.enum(["ACTIVO", "PENDIENTE", "INACTIVO"]).optional(),
+}).strict();
+
+admin.post("/idp/sincronizar", async (req, res) => {
+  const parsed = idpSyncSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    return res.status(422).json({ message: "El filtro de estado del IdP no es válido." });
+  }
+
+  try {
+    const summary = await syncIdpDirectoryAll(pool, { estado: parsed.data.estado ?? "" });
+    await pool.query(
+      `INSERT INTO public.registros_auditoria (id_usuario, tipo_evento, resultado, detalle)
+       VALUES ($1, 'IDP_DIRECTORIO_SINCRONIZADO', 'EXITO', $2)`,
+      [
+        req.authenticatedUser.id,
+        JSON.stringify({
+          totalSynced: summary.totalSynced,
+          created: summary.created,
+          updated: summary.updated,
+          skipped: summary.skipped,
+        }),
+      ],
+    ).catch(() => {});
+    return res.status(200).json({ ok: true, ...summary });
+  } catch (error) {
+    if (error instanceof IdpUnavailableError) {
+      return res.status(503).json({ codigo: error.codigo, message: error.message });
+    }
+    console.error("Error sincronizando directorio IdP:", error.code ?? error.name ?? "Error");
+    return res.status(503).json({ codigo: "IDP_NO_DISPONIBLE", message: "No se pudo sincronizar el directorio del IdP." });
+  }
+});
+
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
 admin.get("/resumen", async (_req, res) => {
   try {
     const [statsResult, extensionsResult, termsResult] = await Promise.all([
@@ -573,6 +631,10 @@ admin.get("/resumen", async (_req, res) => {
       extensiones: extensionsResult.rows,
       terminos: termsResult.rows,
       antivirus: getPublicAntivirusInfo(),
+<<<<<<< HEAD
+      idp: getIdpPublicInfo(),
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     });
   } catch (error) {
     console.error("No se pudo cargar el panel administrativo:", error.code ?? error.name ?? "Error");

@@ -5,7 +5,11 @@ x-app-node: &app_node
   image: ues-mensajeria-app:latest
   restart: unless-stopped
   env_file:
+<<<<<<< HEAD
+    - ${APP_ENV_FILE:-.env}
+=======
     - .env
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
   expose:
     - "3000"
   volumes:
@@ -77,6 +81,13 @@ services:
 
   app1:
     <<: *app_node
+<<<<<<< HEAD
+    volumes:
+      - ./storage/attachments:/app/storage/attachments
+      - ./secrets/campus/catalogos-ca.crt:/app/secrets/campus/catalogos-ca.crt:ro
+      - ./secrets/campus/client_secret:/app/secrets/campus/client_secret:ro
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     container_name: ues-mensajeria-node-1
     environment:
       APP_PORT: "3000"
@@ -96,6 +107,13 @@ services:
 
   app2:
     <<: *app_node
+<<<<<<< HEAD
+    volumes:
+      - ./storage/attachments:/app/storage/attachments
+      - ./secrets/campus/catalogos-ca.crt:/app/secrets/campus/catalogos-ca.crt:ro
+      - ./secrets/campus/client_secret:/app/secrets/campus/client_secret:ro
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     container_name: ues-mensajeria-node-2
     environment:
       APP_PORT: "3000"
@@ -115,6 +133,13 @@ services:
 
   app3:
     <<: *app_node
+<<<<<<< HEAD
+    volumes:
+      - ./storage/attachments:/app/storage/attachments
+      - ./secrets/campus/catalogos-ca.crt:/app/secrets/campus/catalogos-ca.crt:ro
+      - ./secrets/campus/client_secret:/app/secrets/campus/client_secret:ro
+=======
+>>>>>>> c160d71c69867c2c94cbcc19fe2be7263445d896
     container_name: ues-mensajeria-node-3
     environment:
       APP_PORT: "3000"
